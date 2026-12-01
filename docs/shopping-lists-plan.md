@@ -1,6 +1,6 @@
 # Shopping lists: Wishlist (todo 17) and Grocery list (todo 18)
 
-Status: plan only, nothing built yet.
+Status: all seven phases built (2026-11-30). Migration applied to hosted Supabase.
 
 ## Goal
 
@@ -224,7 +224,7 @@ Then run `npm run db:types`. DB test: `supabase/tests/shopping_lists_test.sql` c
    - `grocery-due|<yyyy-mm-dd>`: "4 regular items due". One per day, and only when the list doesn't already hold them
 3. Command menu entries: "Add to grocery list" and "Add to wishlist".
 
-### Phase 7: AI and voice quick add (wishlist)
+### Phase 7: AI and voice quick add (wishlist) — done 2026-11-30
 1. A text box with a mic on the Wishlist tab, reusing `transcribeAction` and the existing quota and usage logging.
 2. `parseWishAction` returns presets that open in the item sheet for review. Nothing is saved on its own.
 3. The box is hidden when AI isn't set up (`ref.aiReady`).

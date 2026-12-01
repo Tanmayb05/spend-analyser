@@ -15,6 +15,13 @@ function fixtureFor(schema: unknown): unknown {
       ],
       note: null,
     };
+  if (props.includes("wishes"))
+    return {
+      wishes: [
+        { name: "Mock Headphones", price: 199, currency: "USD", category: "Shopping", target_month: null, plan: "full", plan_months: null, wait_days: 7, priority: "normal", url: null, note: null },
+      ],
+      note: null,
+    };
   if (props.includes("items"))
     return {
       merchant: "Mock Market",

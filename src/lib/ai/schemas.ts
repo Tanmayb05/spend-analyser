@@ -23,6 +23,26 @@ export const parseTextSchema = z.object({
 });
 export type ParsedTxn = z.infer<typeof parsedTxnSchema>;
 
+/** Wishlist quick add: things the user wants to buy later, with any planning the note gives. */
+export const parsedWishSchema = z.object({
+  name: z.string().describe("What the item is, short, in Title Case (e.g. 'Noise-Cancelling Headphones')"),
+  price: z.number().nullable().describe("Price only when the note states one; never guess"),
+  currency: z.string().regex(/^[A-Z]{3}$/).describe("ISO 4217; use the default currency unless another is clearly stated"),
+  category: z.string().nullable().describe("Exactly one of the provided expense category names when one clearly fits, else null"),
+  target_month: z.string().regex(/^\d{4}-\d{2}-01$/).nullable().describe("First day of the month the user plans to buy it (YYYY-MM-01), from words like 'in March' or 'next month'; null if not said"),
+  plan: z.enum(["full", "spread", "emi"]).describe("emi when the note says EMI or instalments, spread when it says paid upfront but spread over months, else full"),
+  plan_months: z.number().int().nullable().describe("Number of months for emi/spread when stated, else null"),
+  wait_days: z.number().int().nullable().describe("Cooling-off days when the note says to wait (e.g. 'wait a week' = 7), else null"),
+  priority: z.enum(["high", "normal", "low"]).describe("high for 'really want' / 'need', low for 'maybe' / 'someday', else normal"),
+  url: z.string().nullable().describe("A product link only if the note contains one, else null"),
+  note: z.string().nullable().describe("Extra detail worth keeping (size, colour, why); null if none"),
+});
+export const parseWishSchema = z.object({
+  wishes: z.array(parsedWishSchema).max(5),
+  note: z.string().nullable().describe("Short note if something was ambiguous, else null"),
+});
+export type ParsedWish = z.infer<typeof parsedWishSchema>;
+
 // The shape the rest of the app uses. It is NOT sent to the model: Claude rejects schemas with more than 16
 // nullable fields, so the model gets `receiptSchema` below (0 / "" for "not shown") and `toExtraction` converts.
 export const extractionSchema = z.object({

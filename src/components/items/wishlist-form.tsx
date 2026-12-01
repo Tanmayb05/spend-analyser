@@ -13,12 +13,13 @@ import { buildSchedule } from "@/lib/installments";
 import { formatMonth, monthStart, parseISO, toISO } from "@/lib/dates";
 import { allCurrencies } from "@/lib/money";
 import type { WishRow } from "@/lib/data/wishlist";
+import type { WishPreset } from "@/lib/ai/parse-wish";
 import { TicketPreview, shortDay } from "./wishlist-pieces";
 
 const CURRENCIES = allCurrencies();
 
 /** Starting values for a new item (from Items history: "buy again"). */
-export type WishPreset = { name: string; price?: number | null; currency?: string; source_item?: string };
+export type { WishPreset };
 
 type Pay = "full" | "spread" | "emi";
 type Wait = "keep" | "0" | "1" | "7" | "30";
@@ -32,14 +33,14 @@ export function WishlistForm({ item, preset, onDone }: { item?: WishRow; preset?
     name: item?.name ?? preset?.name ?? "",
     price: item?.price != null ? String(item.price) : preset?.price != null ? String(preset.price) : "",
     currency: item?.currency ?? preset?.currency ?? app.currency,
-    category_id: item?.category_id ?? "",
-    url: item?.url ?? "",
-    note: item?.note ?? "",
-    priority: String(item?.priority ?? 2) as "1" | "2" | "3",
-    target_month: item?.target_month?.slice(0, 7) ?? "",
-    pay: (item?.plan_kind ?? "full") as Pay,
-    plan_months: item?.plan_months ? String(item.plan_months) : "6",
-    wait: (item?.wait_until ? "keep" : "0") as Wait,
+    category_id: item?.category_id ?? preset?.category_id ?? "",
+    url: item?.url ?? preset?.url ?? "",
+    note: item?.note ?? preset?.note ?? "",
+    priority: String(item?.priority ?? preset?.priority ?? 2) as "1" | "2" | "3",
+    target_month: (item?.target_month ?? preset?.target_month)?.slice(0, 7) ?? "",
+    pay: (item?.plan_kind ?? preset?.plan_kind ?? "full") as Pay,
+    plan_months: String(item?.plan_months ?? preset?.plan_months ?? 6),
+    wait: (item?.wait_until ? "keep" : String(preset?.wait_days ?? 0)) as Wait,
   });
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((s) => ({ ...s, [k]: val }));
 

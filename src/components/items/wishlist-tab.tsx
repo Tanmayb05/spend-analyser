@@ -13,7 +13,9 @@ import { Input } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { categoryColor } from "@/components/charts/colors";
 import { showUndoToast } from "@/components/vendor/kokonut/undo-toast";
-import { deleteWish, restoreWish, setWishSkipped, updateWishPrice } from "@/app/(app)/items/wishlist-actions";
+import { deleteWish, parseWishAction, restoreWish, setWishSkipped, updateWishPrice } from "@/app/(app)/items/wishlist-actions";
+import { DescribeInput } from "@/components/ai/describe-input";
+import type { WishPreset } from "@/lib/ai/parse-wish";
 import { buildSchedule } from "@/lib/installments";
 import { formatDay, formatMonth, monthStart } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -23,7 +25,8 @@ import { cn } from "@/lib/utils";
 import { WishlistForm } from "./wishlist-form";
 import { Envelope, HoldTag, JarIcon, MarkdownSticker, PRIORITY, TicketPreview, WishStamp } from "./wishlist-pieces";
 
-type SheetState = { kind: "closed" } | { kind: "form"; item?: WishRow } | { kind: "detail"; id: string };
+/** form: `queue` holds the quick-add presets still to review after this one. */
+type SheetState = { kind: "closed" } | { kind: "form"; item?: WishRow; preset?: WishPreset; queue?: WishPreset[] } | { kind: "detail"; id: string };
 
 const host = (url: string) => {
   try {
@@ -43,6 +46,8 @@ export function WishlistTab({ data, startAdding }: { data: WishlistData; startAd
     if (startAdding) router.replace("/items?tab=wishlist", { scroll: false });
   }, [startAdding, router]);
   const close = () => setSheet({ kind: "closed" });
+  /** After saving (or cancelling) a quick-add preset, the next one opens; the form is keyed so it starts fresh. */
+  const formDone = () => setSheet((s) => (s.kind === "form" && s.queue?.length ? { kind: "form", preset: s.queue[0], queue: s.queue.slice(1) } : { kind: "closed" }));
   const { planned, wanted, done } = groupWishes(data.items);
   const bought = done.filter((w) => w.status === "bought");
   const skipped = done.filter((w) => w.status === "skipped");
@@ -74,6 +79,8 @@ export function WishlistTab({ data, startAdding }: { data: WishlistData; startAd
           <Plus size={16} /> Add item
         </Button>
       </div>
+
+      {app.aiReady ? <WishQuickAdd onPresets={(list) => setSheet({ kind: "form", preset: list[0], queue: list.slice(1) })} /> : null}
 
       {data.items.length ? (
         <>
@@ -121,8 +128,13 @@ export function WishlistTab({ data, startAdding }: { data: WishlistData; startAd
         />
       )}
 
-      <Sheet open={sheet.kind === "form"} onClose={close} title={sheet.kind === "form" && sheet.item ? `Edit ${sheet.item.name}` : "Add to wishlist"} bare>
-        {sheet.kind === "form" ? <WishlistForm item={sheet.item} onDone={close} /> : null}
+      <Sheet
+        open={sheet.kind === "form"}
+        onClose={close}
+        title={sheet.kind === "form" && sheet.item ? `Edit ${sheet.item.name}` : sheet.kind === "form" && sheet.queue?.length ? `Add to wishlist (${sheet.queue.length} more after this)` : "Add to wishlist"}
+        bare
+      >
+        {sheet.kind === "form" ? <WishlistForm key={sheet.preset ? JSON.stringify(sheet.preset) + (sheet.queue?.length ?? 0) : "form"} item={sheet.item} preset={sheet.preset} onDone={formDone} /> : null}
       </Sheet>
       <Sheet open={!!detail} onClose={close} title={detail?.name ?? ""} bare>
         {detail ? <WishDetail w={detail} data={data} onEdit={() => setSheet({ kind: "form", item: detail })} onClose={close} /> : null}
@@ -403,5 +415,35 @@ function PlannedVsActual({ w, onOpenTxn }: { w: WishRow; onOpenTxn?: () => void 
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Type or say what you want; each item the AI finds opens in the form for review. Nothing is saved until you press Add. */
+function WishQuickAdd({ onPresets }: { onPresets: (p: WishPreset[]) => void }) {
+  const [text, setText] = useState("");
+  const [reading, start] = useTransition();
+  const run = (t: string) =>
+    start(async () => {
+      const res = await parseWishAction(t);
+      if (!res.ok) return void toast.error(res.error);
+      if (res.note) toast.message(res.note);
+      setText("");
+      onPresets(res.presets);
+    });
+  return (
+    <DescribeInput
+      text={text}
+      onText={setText}
+      onRun={run}
+      running={reading}
+      autoFocus={false}
+      label="Describe something you want"
+      placeholder="e.g. headphones around 300, buy in March, wait a week"
+      hint={(mic) => (
+        <>
+          Type{mic ? " or say" : ""} what you want, with a price, a month or a wait if you have one. Each item opens in the form so you can check it first.
+        </>
+      )}
+    />
   );
 }

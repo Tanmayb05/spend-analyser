@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useTransition } from "react";
+import { useRef, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Mic, MicOff, Receipt } from "lucide-react";
 import { useAppData } from "@/components/app-data";
@@ -21,12 +21,22 @@ export function DescribeInput({
   onRun,
   running,
   onReceipt,
+  label = "Describe a transaction",
+  placeholder = "e.g. 12.50 Kroger groceries yesterday",
+  hint,
+  autoFocus = true,
 }: {
   text: string;
   onText: (t: string) => void;
   onRun: (t: string) => void;
   running: boolean;
-  onReceipt: () => void;
+  /** shows the receipt button (transactions only) */
+  onReceipt?: () => void;
+  label?: string;
+  placeholder?: string;
+  /** first sentence of the help line; defaults to the transaction wording */
+  hint?: (micAvailable: boolean) => ReactNode;
+  autoFocus?: boolean;
 }) {
   const app = useAppData();
   const [transcribing, startTranscribe] = useTransition();
@@ -71,8 +81,8 @@ export function DescribeInput({
       <div className="flex items-center gap-2">
         <input
           ref={input}
-          autoFocus
-          aria-label="Describe a transaction"
+          autoFocus={autoFocus}
+          aria-label={label}
           value={text}
           onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => {
@@ -80,7 +90,7 @@ export function DescribeInput({
             e.preventDefault();
             if (text.trim() && !busy) onRun(text);
           }}
-          placeholder={listening ? "Listening…" : transcribing ? "Transcribing…" : "e.g. 12.50 Kroger groceries yesterday"}
+          placeholder={listening ? "Listening…" : transcribing ? "Transcribing…" : placeholder}
           className="h-10 min-w-0 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-faint"
           disabled={running}
           readOnly={transcribing}
@@ -98,15 +108,17 @@ export function DescribeInput({
             {listening ? <MicOff size={18} /> : <Mic size={18} />}
           </button>
         ) : null}
-        <button type="button" onClick={onReceipt} aria-label="Read a receipt" className="grid h-9 w-9 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-surface-3">
-          <Receipt size={18} />
-        </button>
+        {onReceipt ? (
+          <button type="button" onClick={onReceipt} aria-label="Read a receipt" className="grid h-9 w-9 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-surface-3">
+            <Receipt size={18} />
+          </button>
+        ) : null}
         <Button size="sm" onClick={() => text.trim() && onRun(text)} disabled={!text.trim() || busy}>
           {running ? "Reading…" : "Read it"}
         </Button>
       </div>
       <p className="mt-2 px-1 text-xs leading-relaxed text-muted">
-        Type{micAvailable ? " or say" : ""} what you spent: amount, place, when. Several entries at once work too. The receipt icon reads a bill.
+        {hint ? hint(micAvailable) : <>Type{micAvailable ? " or say" : ""} what you spent: amount, place, when. Several entries at once work too. The receipt icon reads a bill.</>}
         {server
           ? " Your recording is sent to the AI provider to transcribe and isn't saved in the app."
           : speech.supported

@@ -10,6 +10,15 @@ export const parseTextSystem = (today: string, base: string) =>
     "A trip counts when the note names it, its destination, or says 'on the trip'. Do not attach a trip just because dates overlap.",
   ].join("\n");
 
+export const parseWishSystem = (today: string, base: string) =>
+  [
+    "You turn short notes about things someone wants to buy later into wishlist items for a personal finance app.",
+    `Today is ${today}. Default currency: ${base}.`,
+    "Return one item per thing wanted. Never invent prices, links or months the note does not give.",
+    "Pick category only from the list of expense categories, or null when none clearly fits.",
+    "target_month is a month on or after the current one. 'Next month' is the month after today's; a month name without a year is its next occurrence.",
+  ].join("\n");
+
 export const receiptSystem = (base: string, today: string) =>
   [
     "You read shopping receipts and invoices for a personal finance app. Extract exactly what is printed; never invent lines.",

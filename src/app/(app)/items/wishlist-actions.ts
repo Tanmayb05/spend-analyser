@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/supabase/server";
 import { getReferenceData } from "@/lib/data/reference";
+import { generateJson } from "@/lib/ai/generate";
+import { parseWishSchema } from "@/lib/ai/schemas";
+import { parseWishSystem } from "@/lib/ai/prompts";
+import { categoryList, context, matchCategory } from "@/lib/ai/context";
+import { toWishPreset, type WishPreset } from "@/lib/ai/parse-wish";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -131,4 +136,24 @@ export async function restoreWish(snapshot: WishSnapshot): Promise<Result> {
     await supabase.from("wishlist_prices").insert(prices);
   }
   return done("Restored");
+}
+
+/**
+ * Wishlist quick add (text or a transcript): the model turns the note into form presets. Nothing is saved here;
+ * each preset opens in the form for review. Uses the same quota as Smart Add.
+ */
+export async function parseWishAction(text: string): Promise<{ ok: true; presets: WishPreset[]; note: string | null; remaining: number } | { ok: false; error: string }> {
+  const t = z.string().trim().min(2).max(500).safeParse(text);
+  if (!t.success) return { ok: false, error: "Type what you want, e.g. “headphones around 300, in March”" };
+  try {
+    const ctx = await context();
+    const prompt = [`Expense categories:\n${categoryList(ctx.cats, ctx.subs, "expense")}`, `Note: """${t.data}"""`].join("\n\n");
+    const { data, remaining } = await generateJson({ feature: "parse_text", system: parseWishSystem(ctx.today, ctx.base), input: { text: prompt }, schema: parseWishSchema });
+    const expense = ctx.cats.filter((c) => c.kind === "expense");
+    const presets = data.wishes.map((w) => toWishPreset(w, { today: ctx.today, base: ctx.base, categoryId: (name) => matchCategory(expense, ctx.subs, name, null).category_id }));
+    if (!presets.length) return { ok: false, error: data.note ?? "Couldn't find an item in that. Try naming the thing you want" };
+    return { ok: true, presets, note: data.note, remaining };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
