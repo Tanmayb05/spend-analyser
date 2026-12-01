@@ -141,14 +141,15 @@ export function ReceiptLink({
       if (!res.ok) return void toast.error(res.error);
       const hasExtra = outcome.type === "create" ? res.createdTxnIds.length > 1 : res.createdTxnIds.length > 0;
       const extra = hasExtra ? " and the extra transaction" : "";
+      const ticks = res.ticked ? ` · ${res.ticked} list item${res.ticked === 1 ? "" : "s"} ticked off` : "";
       toast.success(
-        res.status === "parked"
+        (res.status === "parked"
           ? "Kept in the inbox"
           : res.status === "partial"
             ? `Linked. ${formatMoney(res.matched?.remaining ?? 0, cur)} of the receipt is still unmatched`
             : res.status === "created"
               ? `Transaction created${extra}`
-              : `Receipt linked${extra}`,
+              : `Receipt linked${extra}`) + ticks,
       );
       router.refresh();
       onSaved();

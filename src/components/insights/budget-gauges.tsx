@@ -14,7 +14,8 @@ const TICKS = [0.25, 0.5, 0.75];
  */
 export function BudgetGauges({ items, currency, info, subtitle }: { items: MoverView[]; currency: string; info?: ReactNode; subtitle: string }) {
   const money = (n: number) => formatMoney(n, currency, { whole: true });
-  const gauges = items.filter((c) => c.budget > 0).sort((a, b) => b.spent / b.budget - a.spent / a.budget);
+  const gauges = items.filter((c) => c.budget > 0).sort((a, b) => (b.spent + (b.planned ?? 0)) / b.budget - (a.spent + (a.planned ?? 0)) / a.budget);
+  const anyPlanned = gauges.some((c) => c.planned);
   if (!gauges.length) return null;
   return (
     <Card>
@@ -24,9 +25,11 @@ export function BudgetGauges({ items, currency, info, subtitle }: { items: Mover
           const ratio = c.spent / c.budget;
           const pct = Math.round(ratio * 100);
           const over = ratio > 1;
+          const planned = c.planned ?? 0;
+          const plannedH = Math.max(0, Math.min(1, (c.spent + planned) / c.budget) - Math.min(1, ratio));
           return (
             <li key={c.categoryId}>
-              <Link href={c.href} className="group flex flex-col items-center gap-2 rounded-control p-1 hover:bg-surface-2" title={`${c.name}: ${money(c.spent)} of ${money(c.budget)}`}>
+              <Link href={c.href} className="group flex flex-col items-center gap-2 rounded-control p-1 hover:bg-surface-2" title={`${c.name}: ${money(c.spent)} of ${money(c.budget)}${planned ? `, ${money(planned)} planned` : ""}`}>
                 <span className="num text-sm font-medium" aria-label={`${pct}% of budget used`}>
                   {pct}%
                 </span>
@@ -39,6 +42,9 @@ export function BudgetGauges({ items, currency, info, subtitle }: { items: Mover
                   className={cn("relative h-32 w-9 overflow-hidden rounded-inset bg-surface-3", over && "ring-1 ring-bad")}
                 >
                   <span className={cn("absolute inset-x-0 bottom-0 transition-[height] duration-(--dur-slow)", FILL[c.status])} style={{ height: `${Math.min(1, ratio) * 100}%` }} />
+                  {plannedH > 0 ? (
+                    <span aria-hidden className={cn("pencil-hatch absolute inset-x-0", c.status === "over" ? "text-bad" : c.status === "near" ? "text-warn" : "text-accent")} style={{ bottom: `${Math.min(1, ratio) * 100}%`, height: `${plannedH * 100}%` }} />
+                  ) : null}
                   {TICKS.map((t) => (
                     <span key={t} aria-hidden className="absolute left-0 h-px w-2 bg-text/30" style={{ bottom: `${t * 100}%` }} />
                   ))}
@@ -51,12 +57,16 @@ export function BudgetGauges({ items, currency, info, subtitle }: { items: Mover
                 <span className="money text-xs text-muted">
                   {over ? `${money(c.spent - c.budget)} over` : `${money(c.budget - c.spent)} left`}
                 </span>
+                {planned ? <span className="money -mt-1.5 text-center text-xs text-faint">{money(planned)} planned</span> : null}
               </Link>
             </li>
           );
         })}
       </ul>
-      <p className="mt-4 text-xs text-faint">Ticks mark every 25%. The amber line at 80% is where a category counts as near its limit.</p>
+      <p className="mt-4 text-xs text-faint">
+        Ticks mark every 25%. The amber line at 80% is where a category counts as near its limit.
+        {anyPlanned ? " Hatching is pencilled in from your wishlist plans for this month, and counts toward near and over." : ""}
+      </p>
     </Card>
   );
 }

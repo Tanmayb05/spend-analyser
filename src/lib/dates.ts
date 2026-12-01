@@ -23,6 +23,16 @@ export function todayIn(timeZone = "UTC"): ISODate {
   }
 }
 
+/** Calendar day of a timestamp in a time zone (the UTC date can be a day ahead or behind). */
+export function dayIn(ts: string | Date, timeZone = "UTC"): ISODate {
+  const d = typeof ts === "string" ? new Date(ts) : ts;
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  } catch {
+    return toISO(d);
+  }
+}
+
 export function monthStart(s: ISODate): ISODate {
   return `${s.slice(0, 7)}-01`;
 }

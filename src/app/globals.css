@@ -269,6 +269,11 @@ body {
   letter-spacing: 0;
 }
 
+/* Pencilled-in amount on a budget bar (wishlist plans): hard-stop diagonal hatching in the current text colour, a pattern rather than a fill. Set the colour at the call site. */
+@utility pencil-hatch {
+  background-image: repeating-linear-gradient(-45deg, currentColor 0 1.5px, transparent 1.5px 4px);
+}
+
 @utility on-photo-text {
   text-shadow: var(--on-photo-shadow);
 }

@@ -24,3 +24,15 @@ describe("transaction link validation", () => {
     expect(transactionSchema.safeParse({ ...input, external_url: "example.com/order/123" }).success).toBe(false);
   });
 });
+
+describe("wishlist purchase (wish_id)", () => {
+  const wish = "00000000-0000-4000-8000-0000000000aa";
+  it("a new expense can carry a wishlist item; empty means none", () => {
+    expect(transactionSchema.parse({ ...input, wish_id: wish }).wish_id).toBe(wish);
+    expect(transactionSchema.parse({ ...input, wish_id: "" }).wish_id).toBeNull();
+  });
+  it("edits and income can't mark an item bought", () => {
+    expect(transactionSchema.safeParse({ ...input, wish_id: wish, id: "00000000-0000-4000-8000-0000000000bb" }).success).toBe(false);
+    expect(transactionSchema.safeParse({ ...input, wish_id: wish, type: "income" }).success).toBe(false);
+  });
+});

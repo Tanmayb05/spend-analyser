@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { ZigEdge } from "@/components/ui/zig-edge";
 import { barcodeBars } from "@/lib/barcode";
 import { formatDay } from "@/lib/dates";
 import { unlinkReceiptAction } from "@/app/(app)/receipts/actions";
@@ -28,23 +29,6 @@ type Receipt = {
 };
 type Item = { id: string; line_no: number; raw_name: string; normalized_name: string | null; quantity: number | null; total_price: number | null };
 type Page = { page_no: number; storage_path: string };
-
-/** Torn paper edge: a row of triangles in the paper colour with a hairline along the teeth. `flip` draws it for the bottom edge. */
-function ZigEdge({ flip }: { flip?: boolean }) {
-  const w = 12;
-  const h = 6;
-  return (
-    <svg aria-hidden width="100%" height={h} className={cn("block text-surface-2", flip && "rotate-180")}>
-      <defs>
-        <pattern id={flip ? "zig-b" : "zig-t"} width={w} height={h} patternUnits="userSpaceOnUse">
-          <polygon points={`0,${h} ${w / 2},0 ${w},${h}`} fill="currentColor" />
-          <polyline points={`0,${h} ${w / 2},0.5 ${w},${h}`} fill="none" stroke="var(--border)" strokeWidth="1" />
-        </pattern>
-      </defs>
-      <rect width="100%" height={h} fill={`url(#${flip ? "zig-b" : "zig-t"})`} />
-    </svg>
-  );
-}
 
 /** A line of the paper: label, dotted leader, then the figure. */
 function Line({ label, value, strong }: { label: React.ReactNode; value: string; strong?: boolean }) {

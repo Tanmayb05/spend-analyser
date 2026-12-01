@@ -171,6 +171,7 @@ function TransactionForm({ editId, preset, initialQueue, onReceipt }: { editId?:
         plan_touched: false,
         repeat: false,
         repeat_count: String(DEFAULT_BIWEEKLY),
+        wish_id: "",
       });
       setMore(Boolean(t.trip_id || t.notes || t.description || t.external_url));
       setAdvanced(Boolean(plan));
@@ -238,7 +239,7 @@ function TransactionForm({ editId, preset, initialQueue, onReceipt }: { editId?:
         toast.error(res.error);
         return;
       }
-      toast.success(editId ? "Saved" : res.data.created > 1 ? `${res.data.created} paychecks added` : "Added");
+      toast.success(editId ? "Saved" : res.data.created > 1 ? `${res.data.created} paychecks added` : v.wish_id ? "Added and marked bought" : "Added");
       router.refresh();
       if (queue.length) {
         applyPresets(queue, null);
@@ -326,6 +327,7 @@ function TransactionForm({ editId, preset, initialQueue, onReceipt }: { editId?:
   return (
     <form onSubmit={submit} className="space-y-6" noValidate>
       {queue.length ? <p className="rounded-inset border border-border bg-surface-2 px-4 py-2 text-sm text-text">{queue.length} more after this one</p> : null}
+      {v.wish_id && !editId ? <p className="rounded-inset border border-border bg-surface-2 px-4 py-2 text-sm text-muted">From your wishlist. Saving marks it bought</p> : null}
       <Segmented
         ariaLabel="Type"
         className="w-full [&>button]:flex-1"

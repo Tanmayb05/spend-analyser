@@ -7,6 +7,8 @@ import { getCardData } from "@/lib/data/cards";
 import { getAiUsage } from "@/lib/ai/usage";
 import { QUOTA_UNIT, type QuotaGroup } from "@/lib/ai/config";
 import { countCategorizeCandidates } from "@/app/(app)/ai/tidy-actions";
+import { plannedForMonth } from "@/lib/data/wishlist";
+import { dueGroceryItems } from "@/lib/data/grocery";
 import { addMonths, monthEnd, monthStart } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { budgetTotals, budgetsForMonth } from "@/lib/analytics/budgets";
@@ -19,8 +21,10 @@ import {
   cardNotices,
   committedNotice,
   emiNotices,
+  groceryNotice,
   insightNotices,
   tripNotices,
+  wishNotices,
   type NoticeState,
 } from "@/lib/notifications/rules";
 import type { Notice } from "@/lib/notifications/types";
@@ -47,7 +51,7 @@ export const getNotifications = cache(async (): Promise<Notice[]> => {
   const nextMonth = addMonths(month, 1);
   const since24h = new Date(Date.now() - 86_400_000).toISOString();
 
-  const [rows, cards, usage, review, flags, errors, tidy] = await Promise.all([
+  const [rows, cards, usage, review, flags, errors, tidy, wishes, planned, groceryDue] = await Promise.all([
     safe("ledger", getLedger(addMonths(month, -4), monthEnd(nextMonth)), []),
     safe("cards", getCardData(), []),
     safe("usage", getAiUsage(), null),
@@ -55,6 +59,9 @@ export const getNotifications = cache(async (): Promise<Notice[]> => {
     safe("flags", async () => (await supabase.from("ai_flags").select("id, kind").eq("dismissed", false).order("created_at", { ascending: false }).limit(200)).data ?? [], []),
     safe("ai errors", async () => (await supabase.from("ai_call_log").select("id", { count: "exact", head: true }).eq("status", "error").gte("created_at", since24h)).count ?? 0, 0),
     ref.aiReady ? safe("tidy", countCategorizeCandidates(), 0) : Promise.resolve(0),
+    safe("wishlist", async () => (await supabase.from("wishlist_items").select("id, name, status, target_month, wait_until").eq("status", "wanted")).data ?? [], []),
+    safe("planned", plannedForMonth(ref, month), new Map<string, number>()),
+    safe("grocery", dueGroceryItems(ref), []),
   ]);
 
   const notices: Notice[] = [];
@@ -66,7 +73,7 @@ export const getNotifications = cache(async (): Promise<Notice[]> => {
   const spent = new Map(byCategory(rows, month, today).map((c) => [c.categoryId, c.spent]));
   const lines = categories
     .filter((c) => c.kind === "expense" && !c.archived)
-    .map((c) => ({ categoryId: c.id, name: c.name, spent: spent.get(c.id) ?? 0, budget: resolved.get(c.id)?.amount ?? 0 }));
+    .map((c) => ({ categoryId: c.id, name: c.name, spent: spent.get(c.id) ?? 0, budget: resolved.get(c.id)?.amount ?? 0, planned: planned.get(c.id) ?? 0 }));
   notices.push(...budgetNotices(lines, month, today, money));
 
   const series = monthlySeries(rows, lastMonths(month, 4), today);
@@ -92,6 +99,8 @@ export const getNotifications = cache(async (): Promise<Notice[]> => {
     ),
   );
   notices.push(...tripNotices(ref.trips, today));
+  notices.push(...wishNotices(wishes, today));
+  notices.push(...groceryNotice(groceryDue, today));
 
   const ids = notices.map((n) => n.id);
   const states = ids.length

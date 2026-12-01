@@ -17,6 +17,7 @@ import { WelcomeSheet } from "@/components/about/welcome-sheet";
 import { HELP } from "@/lib/help";
 import { getReferenceData } from "@/lib/data/reference";
 import { getLedger } from "@/lib/data/ledger";
+import { plannedForMonth } from "@/lib/data/wishlist";
 import { addMonths, formatMonth, isValidMonthParam, monthEnd, monthStart, relativeDays } from "@/lib/dates";
 import { formatMoney, formatPercent, pctChange } from "@/lib/money";
 import { budgetStatus, budgetTotals, budgetsForMonth } from "@/lib/analytics/budgets";
@@ -86,18 +87,23 @@ export default async function OverviewPage({ searchParams }: PageProps<"/">) {
 
   // ---- donut: same rules as the summary, so its total reconciles with Total spend (All) or Core spend (Core) ----
   const cats = byCategory(rows, month, today, scope);
+  // wishlist items planned for this month, pencilled in after the spent fill; near/over use spent + planned
+  const plannedMap = await plannedForMonth(ref, month);
+  const plannedOf = (id: string) => plannedMap.get(id) ?? 0;
   const positive = cats.filter((c) => c.spent > 0);
   const slices = topWithOther(cats, 5).map((c) => {
     if (c.categoryId === "other") {
       const members = positive.slice(5).map((m) => resolved.get(m.categoryId)?.amount ?? 0).filter((b) => b > 0);
       const budget = members.length ? round2(members.reduce((a, b) => a + b, 0)) : undefined;
+      const planned = round2(positive.slice(5).reduce((a, m) => a + plannedOf(m.categoryId), 0));
       return {
         key: "other",
         label: "Other",
         value: c.spent,
         color: "var(--c-other)",
         budget,
-        status: budget ? budgetStatus(c.spent, budget) : undefined,
+        status: budget ? budgetStatus(c.spent + planned, budget) : undefined,
+        planned: budget ? planned : undefined,
         budgetNote: budget ? `Combined budget of the ${positive.length - 5} smaller categories that have one` : undefined,
       };
     }
@@ -109,7 +115,8 @@ export default async function OverviewPage({ searchParams }: PageProps<"/">) {
       color: categoryColor(catById.get(c.categoryId)),
       href: qs({ cat: c.categoryId }),
       budget: budget > 0 ? budget : undefined,
-      status: budget > 0 ? budgetStatus(c.spent, budget) : undefined,
+      status: budget > 0 ? budgetStatus(c.spent + plannedOf(c.categoryId), budget) : undefined,
+      planned: budget > 0 ? plannedOf(c.categoryId) : undefined,
     };
   });
   const shown = new Set(slices.map((s) => s.key));
@@ -118,7 +125,8 @@ export default async function OverviewPage({ searchParams }: PageProps<"/">) {
     .map((c) => {
       const spent = cats.find((x) => x.categoryId === c.id)?.spent ?? 0;
       const budget = resolved.get(c.id)?.amount ?? 0;
-      return { c, spent, budget, status: budgetStatus(spent, budget) };
+      const planned = plannedOf(c.id);
+      return { c, spent: spent + planned, budget, status: budgetStatus(spent + planned, budget) };
     })
     .filter((r) => r.budget > 0 && (r.status === "over" || r.status === "near"))
     .sort((a, b) => b.spent / b.budget - a.spent / a.budget)

@@ -130,7 +130,8 @@ export function cardNotices(cards: CardSummary[], today: ISODate, money: Money):
 // Budgets, insights, plans
 // ---------------------------------------------------------------------------------------------
 
-export type BudgetLine = { categoryId: string; name: string; spent: number; budget: number };
+/** `planned`: wishlist amount pencilled in for the month; near/over count spent + planned. */
+export type BudgetLine = { categoryId: string; name: string; spent: number; budget: number; planned?: number };
 
 /** Current month only: categories at 80%+ (warn) or over 100% (bad) of their budget. */
 export function budgetNotices(lines: BudgetLine[], month: ISODate, today: ISODate, money: Money): Notice[] {
@@ -139,16 +140,19 @@ export function budgetNotices(lines: BudgetLine[], month: ISODate, today: ISODat
   const left = Math.max(0, daysBetween(today, toISO(end)) + 1);
   for (const l of lines) {
     if (!(l.budget > 0)) continue;
-    const r = l.spent / l.budget;
+    const planned = l.planned ?? 0;
+    const used = l.spent + planned;
+    const r = used / l.budget;
     if (r < 0.8) continue;
     const over = r > 1;
+    const withPlan = planned > 0 ? ` · includes ${money(planned)} planned from your wishlist` : "";
     out.push({
       id: `budget|${l.categoryId}|${month}|${over ? "over" : "near"}`,
       kind: "budget",
       group: "budget",
       tone: over ? "bad" : "warn",
       title: over ? `${l.name} is over budget` : `${l.name} at ${formatPercent(r)} of budget`,
-      detail: over ? `${money(l.spent)} of ${money(l.budget)} · ${formatPercent(r)}` : `${money(l.budget - l.spent)} left with ${left} day${left === 1 ? "" : "s"} to go`,
+      detail: (over ? `${money(used)} of ${money(l.budget)} · ${formatPercent(r)}` : `${money(l.budget - used)} left with ${left} day${left === 1 ? "" : "s"} to go`) + withPlan,
       at: today,
       href: `/transactions?${new URLSearchParams({ m: month.slice(0, 7), cat: l.categoryId })}`,
     });
@@ -321,6 +325,67 @@ export function tripNotices(trips: TripLite[], today: ISODate): Notice[] {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Wishlist and grocery list
+// ---------------------------------------------------------------------------------------------
+
+const WISHLIST_HREF = "/items?tab=wishlist";
+const GROCERY_HREF = "/items?tab=grocery";
+/** A finished cooling-off stays in the inbox this long. */
+export const WISH_READY_DAYS = 14;
+
+export type WishLite = { id: string; name: string; status: "wanted" | "bought" | "skipped"; target_month: ISODate | null; wait_until: ISODate | null };
+
+/**
+ * Wanted items only: a cooling-off that just ended (ready), a plan for this month (due), and a plan whose month has
+ * passed (late, once per month it stays late).
+ */
+export function wishNotices(items: WishLite[], today: ISODate): Notice[] {
+  const out: Notice[] = [];
+  const month = monthStart(today);
+  for (const w of items) {
+    if (w.status !== "wanted") continue;
+    if (w.wait_until && w.wait_until <= today && daysBetween(w.wait_until, today) <= WISH_READY_DAYS) {
+      out.push({
+        id: `wish-ready|${w.id}|${w.wait_until}`,
+        kind: "wish",
+        group: "other",
+        tone: "neutral",
+        title: `${w.name}: the wait is over`,
+        detail: "Still want it? Mark it bought when you buy it, or skip it.",
+        at: w.wait_until,
+        href: WISHLIST_HREF,
+      });
+    }
+    if (!w.target_month) continue;
+    const target = monthStart(w.target_month);
+    if (target === month) {
+      out.push({ id: `wish-due|${w.id}|${target}`, kind: "wish", group: "other", tone: "neutral", title: `${w.name} is planned for this month`, detail: "It counts in this month's budget until you buy or skip it.", at: target, href: WISHLIST_HREF });
+    } else if (target < month) {
+      out.push({ id: `wish-late|${w.id}|${month}`, kind: "wish", group: "other", tone: "warn", title: `${w.name} was planned for ${formatMonth(target)}`, detail: "Still on your list. Pick a new month, or skip it.", at: month, href: WISHLIST_HREF });
+    }
+  }
+  return out;
+}
+
+/** One a day at most: regular items due or overdue that aren't on the grocery list yet. */
+export function groceryNotice(due: { name: string }[], today: ISODate): Notice[] {
+  if (!due.length) return [];
+  const names = due.slice(0, 3).map((d) => d.name).join(", ");
+  return [
+    {
+      id: `grocery-due|${today}`,
+      kind: "grocery",
+      group: "other",
+      tone: "neutral",
+      title: `${due.length} regular ${due.length === 1 ? "item" : "items"} due`,
+      detail: `${names}${due.length > 3 ? ` and ${due.length - 3} more` : ""}. Add them to your grocery list.`,
+      at: today,
+      href: GROCERY_HREF,
+    },
+  ];
 }
 
 // ---------------------------------------------------------------------------------------------

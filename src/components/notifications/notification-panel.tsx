@@ -14,12 +14,14 @@ import {
   Cpu,
   Flag,
   Gauge,
+  Heart,
   Lightbulb,
   MoreHorizontal,
   Newspaper,
   PiggyBank,
   Plane,
   ReceiptText,
+  ShoppingBasket,
   TriangleAlert,
   ListChecks,
   X,
@@ -54,6 +56,8 @@ const ICON: Record<NoticeKind, ComponentType<LucideProps>> = {
   "ai-allowance": Cpu,
   "ai-errors": TriangleAlert,
   trip: Plane,
+  wish: Heart,
+  grocery: ShoppingBasket,
 };
 
 const TONE: Record<NoticeTone, string> = {

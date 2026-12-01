@@ -37,7 +37,7 @@ export async function saveTransaction(input: TransactionInput): Promise<ActionRe
     }
   }
 
-  const { repeat, ...row } = p;
+  const { repeat, wish_id, ...row } = p;
   // Bi-weekly income: one real transaction per paycheck, first on the chosen date. The rate is fixed once so every paycheck matches.
   const dates = repeat ? biweeklyDates(p.date, repeat.count) : [p.date];
   let firstId = "";
@@ -49,6 +49,15 @@ export async function saveTransaction(input: TransactionInput): Promise<ActionRe
       return { ok: false, error: `${friendly(error.message)}${saved}` };
     }
     if (i === 0) firstId = data;
+  }
+
+  // Mark bought: link the wishlist item to this purchase. The transaction is already saved, so a failure here only leaves the item wanted.
+  if (wish_id) {
+    await supabase
+      .from("wishlist_items")
+      .update({ status: "bought", transaction_id: firstId, decided_at: new Date().toISOString() })
+      .eq("id", wish_id)
+      .eq("status", "wanted");
   }
 
   revalidatePath("/", "layout");

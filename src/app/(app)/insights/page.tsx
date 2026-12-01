@@ -13,7 +13,8 @@ import { getAiUsage } from "@/lib/ai/usage";
 import { buildAnalysisInput } from "@/lib/ai/aggregates";
 import { formatMoney } from "@/lib/money";
 import { addMonths, formatMonth, isValidMonthParam, monthEnd, monthStart } from "@/lib/dates";
-import { budgetTotals, budgetsForMonth } from "@/lib/analytics/budgets";
+import { budgetStatus, budgetTotals, budgetsForMonth } from "@/lib/analytics/budgets";
+import { plannedForMonth } from "@/lib/data/wishlist";
 import { lastMonths, monthlySeries } from "@/lib/analytics/summary";
 import { ruleInsights } from "@/lib/analytics/insights";
 import { cn } from "@/lib/utils";
@@ -111,8 +112,11 @@ export default async function InsightsPage({ searchParams }: PageProps<"/insight
   // Categories and Habits tabs: computed from the same ledger, nothing extra to fetch
   const catName = (id: string) => ref.categories.find((c) => c.id === id)?.name ?? "Other";
   const movers = tab === "categories" ? categoryMovers(rows, month, ref.today, resolved, vs) : [];
+  const plannedMap = tab === "categories" ? await plannedForMonth(ref, month) : new Map<string, number>();
   const moverViews = movers.map((c) => ({
     ...c,
+    planned: plannedMap.get(c.categoryId) ?? 0,
+    status: c.budget > 0 ? budgetStatus(c.spent + (plannedMap.get(c.categoryId) ?? 0), c.budget) : c.status,
     name: catName(c.categoryId),
     color: categoryColor(ref.categories.find((x) => x.id === c.categoryId)),
     href: txnHref({ cat: c.categoryId }),

@@ -6,7 +6,8 @@ import { barMax, deltaOf, showsPercent, splitMovers, STEADY_BELOW, STEADY_PCT, t
 import type { CategoryMover } from "@/lib/analytics/insight-views";
 import type { ReactNode } from "react";
 
-export type MoverView = CategoryMover & { name: string; color: string; href: string };
+/** `planned`: wishlist amount pencilled in for the month (status then counts spent + planned). */
+export type MoverView = CategoryMover & { name: string; color: string; href: string; planned?: number };
 
 /** Rows shown in each list before the rest fold away. */
 const SHOWN = 5;

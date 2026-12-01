@@ -21,6 +21,7 @@ import { dayOffset, loadCandidatePool } from "@/lib/receipts/pool";
 import { loadInbox } from "@/lib/receipts/inbox";
 import { getRate } from "@/lib/fx";
 import { round2 } from "@/lib/utils";
+import { tickFromReceipt, untickForReceipt } from "@/lib/receipts/grocery-tick";
 
 /** `fatal`: retrying other receipts in the same batch is pointless (limit reached, AI off or not set up). */
 type Fail = { ok: false; error: string; fatal?: boolean };
@@ -515,7 +516,9 @@ const outcomeSchema = z.discriminatedUnion("type", [
 ]);
 
 export type SaveReceiptInput = z.input<typeof draftSchema> & { card?: z.input<typeof cardChoiceSchema>; outcome: z.input<typeof outcomeSchema> };
-export type SaveReceiptResult = { ok: true; status: "created" | "linked" | "parked" | "partial"; linked: number; createdTxnIds: string[]; matched?: { matched: number; remaining: number } } | Fail;
+export type SaveReceiptResult =
+  | { ok: true; status: "created" | "linked" | "parked" | "partial"; linked: number; createdTxnIds: string[]; matched?: { matched: number; remaining: number }; /** grocery list rows this receipt ticked off */ ticked: number }
+  | Fail;
 
 export async function saveReceiptAction(input: SaveReceiptInput): Promise<SaveReceiptResult> {
   const { card: cardIn, outcome: outcomeIn, ...draftIn } = input;
@@ -679,6 +682,8 @@ export async function saveReceiptAction(input: SaveReceiptInput): Promise<SaveRe
     }
 
     // 3. items: replaced as one set so a re-save never duplicates
+    await untickForReceipt(supabase, d.receiptId);
+    let ticked = 0;
     const del = await supabase.from("receipt_items").delete().eq("receipt_id", d.receiptId);
     if (del.error) return { ok: false, error: del.error.message };
     if (d.items.length) {
@@ -707,8 +712,10 @@ export async function saveReceiptAction(input: SaveReceiptInput): Promise<SaveRe
           purchased_at: d.date,
           merchant_id: firstMerchantId,
         })),
-      );
+      ).select("id, normalized_name, raw_name");
       if (ins.error) return { ok: false, error: ins.error.message };
+      // grocery list: tick off what this receipt bought
+      ticked = await tickFromReceipt(supabase, ins.data ?? [], d.date).catch(() => 0);
     }
 
     // 4. receipt status: inbox while parked or only partly matched
@@ -730,7 +737,7 @@ export async function saveReceiptAction(input: SaveReceiptInput): Promise<SaveRe
     if (fin.error) return { ok: false, error: fin.error.message };
 
     revalidatePath("/", "layout");
-    return { ok: true, status, linked: linkedIds.length, createdTxnIds, matched };
+    return { ok: true, status, linked: linkedIds.length, createdTxnIds, matched, ticked };
   } catch (e) {
     return failOf(e);
   }

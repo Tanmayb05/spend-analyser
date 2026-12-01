@@ -16,10 +16,17 @@ import { formatMoney, formatPercent } from "@/lib/money";
 import { cn, round2 } from "@/lib/utils";
 import { InfoTitle } from "@/components/ui/info-title";
 import { HELP } from "@/lib/help";
+import { GroceryTab } from "@/components/items/grocery-tab";
+import { GroceryAddButton } from "@/components/items/grocery-add-button";
+import { groceryOpenCount, loadGrocery } from "@/lib/data/grocery";
+import type { HistoryRow } from "@/lib/grocery";
+import { WishlistTab } from "@/components/items/wishlist-tab";
+import { WishlistAddButton } from "@/components/items/wishlist-add-button";
+import { loadWishlist, wishlistOpenCount } from "@/lib/data/wishlist";
 
 export const metadata = { title: "Items" };
 
-type Row = { normalized_name: string | null; raw_name: string; item_category: string | null; quantity: number | null; unit: string | null; unit_price: number | null; total_price: number | null; purchased_at: string | null; merchants: { name: string } | null };
+type Row = { merchant_id: string | null; normalized_name: string | null; raw_name: string; item_category: string | null; quantity: number | null; unit: string | null; unit_price: number | null; total_price: number | null; purchased_at: string | null; merchants: { name: string } | null };
 
 export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
   const sp = await searchParams;
@@ -27,16 +34,38 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
   const currency = ref.profile.base_currency;
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
   const selected = typeof sp.item === "string" ? sp.item : null;
-  const tab = sp.tab === "inbox" ? "inbox" : "items";
+  const tab = sp.tab === "inbox" || sp.tab === "grocery" || sp.tab === "wishlist" ? sp.tab : "items";
   const { supabase } = await requireUser();
-  const inbox = await loadInbox(supabase, currency);
+  const [inbox, groceryCount, wishCount, wishlist] = await Promise.all([
+    loadInbox(supabase, currency),
+    groceryOpenCount(),
+    wishlistOpenCount(),
+    tab === "wishlist" ? loadWishlist(ref) : null,
+  ]);
   const { data } = await supabase
     .from("receipt_items")
-    .select("normalized_name, raw_name, item_category, quantity, unit, unit_price, total_price, purchased_at, merchants(name)")
+    .select("merchant_id, normalized_name, raw_name, item_category, quantity, unit, unit_price, total_price, purchased_at, merchants(name)")
     .order("purchased_at", { ascending: false })
     .limit(5000)
     .returns<Row[]>();
   const rows = data ?? [];
+  const grocery =
+    tab === "grocery"
+      ? await loadGrocery(
+          ref,
+          rows
+            .filter((r) => r.purchased_at)
+            .map((r): HistoryRow => ({
+              name: r.normalized_name || r.raw_name,
+              purchased_at: r.purchased_at!,
+              quantity: r.quantity == null ? null : Number(r.quantity),
+              unit_price: r.unit_price == null ? null : Number(r.unit_price),
+              total_price: r.total_price == null ? null : Number(r.total_price),
+              merchant_id: r.merchant_id,
+              item_category: r.item_category,
+            })),
+        )
+      : null;
 
   const unitPrice = (r: Row) => Number(r.unit_price ?? (r.quantity ? Number(r.total_price) / Number(r.quantity) : r.total_price) ?? 0);
   const groups = new Map<string, Row[]>();
@@ -112,6 +141,8 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
       <nav aria-label="Items sections" className="mb-5 flex gap-1 border-b border-border">
         {[
           { key: "items", label: "Items", href: "/items" },
+          { key: "grocery", label: groceryCount ? `Grocery (${groceryCount})` : "Grocery", href: "/items?tab=grocery" },
+          { key: "wishlist", label: wishCount ? `Wishlist (${wishCount})` : "Wishlist", href: "/items?tab=wishlist" },
           { key: "inbox", label: inbox.length ? `Inbox (${inbox.length})` : "Inbox", href: "/items?tab=inbox" },
         ].map((t) => (
           <Link
@@ -125,7 +156,11 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
         ))}
       </nav>
 
-      {tab === "inbox" ? (
+      {tab === "wishlist" && wishlist ? (
+        <WishlistTab data={wishlist} startAdding={sp.new === "1"} />
+      ) : tab === "grocery" && grocery ? (
+        <GroceryTab data={grocery} focusAdd={sp.add === "1"} today={ref.today} currency={currency} categories={ref.categories.filter((c) => c.kind === "expense").map((c) => ({ id: c.id, name: c.name }))} />
+      ) : tab === "inbox" ? (
         inbox.length ? (
           <Card>
             <CardHeader title="Inbox" subtitle="Receipts read and kept for later. Match one to a transaction when it posts." />
@@ -184,7 +219,12 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
           <div className="space-y-4">
             {sel && history.length ? (
               <Card data-keep>
-                <CardHeader title={selected!} subtitle={`${history.length} purchases · ${formatMoney(round2(history.reduce((a, r) => a + Number(r.total_price ?? 0), 0)), currency)} total${priceNote}`} />
+                <CardHeader title={selected!} action={
+                    <div className="flex gap-2">
+                      <GroceryAddButton name={selected!} />
+                      <WishlistAddButton preset={{ name: selected!, price: round2(unitPrice(history.at(-1)!)), currency, source_item: selected! }} />
+                    </div>
+                  } subtitle={`${history.length} purchases · ${formatMoney(round2(history.reduce((a, r) => a + Number(r.total_price ?? 0), 0)), currency)} total${priceNote}`} />
                 {selectedTag ? <PriceTag {...selectedTag} className="mb-4" /> : null}
                 {history.length > 1 ? (
                   <PriceLine points={history.filter((h) => h.purchased_at).map((h) => ({ date: h.purchased_at!, price: unitPrice(h), merchant: h.merchants?.name }))} currency={currency} />

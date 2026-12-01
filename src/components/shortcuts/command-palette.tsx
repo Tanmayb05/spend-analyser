@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CornerDownLeft, Keyboard, Plus, Search } from "lucide-react";
+import { CornerDownLeft, Heart, Keyboard, ListPlus, Plus, Search } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { ShortcutHint } from "@/components/ui/kbd";
 import { useAppData } from "@/components/app-data";
@@ -34,6 +34,8 @@ export function CommandPalette({ open, onClose, onShowHelp }: { open: boolean; o
     const icon = (href: string) => NAV.find((n) => n.href === href)?.icon;
     return [
       { key: "txn.new", group: "Actions", label: "Add a transaction", keywords: "new expense income entry", icon: Plus, command: "txn.new", run: () => app.openTxnSheet() },
+      { key: "grocery.add", group: "Actions", label: "Add to grocery list", keywords: "shopping list groceries buy", icon: ListPlus, run: go("/items?tab=grocery&add=1") },
+      { key: "wish.add", group: "Actions", label: "Add to wishlist", keywords: "want buy later plan save for", icon: Heart, run: go("/items?tab=wishlist&new=1") },
       { key: "help.open", group: "Actions", label: "Show keyboard shortcuts", keywords: "keys help hotkeys", icon: Keyboard, command: "help.open", run: onShowHelp },
       ...GO_TO.map((g) => ({ key: g.id, group: "Go to", label: g.label, icon: icon(g.href), command: g.id, run: go(g.href) })),
       ...SETTINGS_GROUPS.flatMap((grp) =>

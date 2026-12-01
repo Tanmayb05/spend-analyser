@@ -35,8 +35,11 @@ export type SpendSlice = {
   href?: string;
   /** Monthly budget; leave undefined when none is set (shown as a dash). */
   budget?: number;
+  /** Status from spent + planned when wishlist plans are pencilled in. */
   status?: BudgetStatus;
   budgetNote?: string;
+  /** Wishlist amount pencilled in for this month: a hatched segment after the spent fill. */
+  planned?: number;
 };
 
 /**
@@ -219,21 +222,28 @@ export function SpendDonut({
               </div>
             );
             const ratio = s.budget && s.budget > 0 ? s.value / s.budget : null;
+            const planned = s.planned && s.planned > 0 && ratio !== null ? s.planned / s.budget! : 0;
+            const spentW = ratio !== null ? Math.min(100, ratio * 100) : 0;
             const bar =
               ratio !== null ? (
                 <div
                   className="mt-1 pl-[18px]"
-                  title={`${Math.round(ratio * 100)}% of budget used`}
+                  title={`${Math.round(ratio * 100)}% of budget used${planned ? ` · ${money(s.planned!)} planned from your wishlist` : ""}`}
                 >
-                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-3">
+                  <div className={cn("flex overflow-hidden rounded-full bg-surface-3", planned ? "h-1.5" : "h-1")}>
                     <div
-                      className={cn(
-                        "h-full rounded-full",
-                        BAR[status],
-                      )}
-                      style={{ width: `${Math.min(100, ratio * 100)}%` }}
+                      className={cn("h-full shrink-0", BAR[status])}
+                      style={{ width: `${spentW}%` }}
                     />
+                    {planned ? (
+                      <div
+                        aria-hidden
+                        className={cn("pencil-hatch h-full shrink-0", status === "over" ? "text-bad" : status === "near" ? "text-warn" : "text-(--chart-n2)")}
+                        style={{ width: `${Math.min(100 - spentW, planned * 100)}%` }}
+                      />
+                    ) : null}
                   </div>
+                  {planned ? <span className="sr-only">{money(s.planned!)} planned from your wishlist</span> : null}
                 </div>
               ) : null;
             const inner = (

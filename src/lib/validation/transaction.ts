@@ -52,8 +52,11 @@ export const transactionSchema = z
   source: z.enum(["manual", "text", "receipt", "voice", "import"]).optional().default("manual"),
   plan: planSchema.nullable().optional().default(null),
   repeat: repeatSchema.nullable().optional().default(null),
+  /** new expense that buys a wishlist item: the item is marked bought after the save */
+  wish_id: optUuid,
   })
   .superRefine((v, ctx) => {
+    if (v.wish_id && (v.id || v.type !== "expense")) ctx.addIssue({ code: "custom", path: ["wish_id"], message: "Only a new expense can buy a wishlist item" });
     if (!v.repeat) return;
     if (v.type !== "income") ctx.addIssue({ code: "custom", path: ["repeat"], message: "Only income can repeat" });
     else if (v.id) ctx.addIssue({ code: "custom", path: ["repeat"], message: "Repeats apply to new transactions only" });

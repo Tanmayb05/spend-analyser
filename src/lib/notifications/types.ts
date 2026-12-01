@@ -16,7 +16,9 @@ export type NoticeKind =
   | "tidy-backlog"
   | "ai-allowance"
   | "ai-errors"
-  | "trip";
+  | "trip"
+  | "wish"
+  | "grocery";
 
 export type NoticeAction = {
   label: string;

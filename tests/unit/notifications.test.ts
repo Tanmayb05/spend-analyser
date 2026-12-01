@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { minDueRule, minimumDue, summarizeCard, type CardConfig, type CardSummary, type Statement } from "@/lib/cards";
-import { aiNotices, applyState, budgetNotices, cardNotices, committedNotice, emiNotices, tripNotices, type AiInputs } from "@/lib/notifications/rules";
+import { aiNotices, applyState, budgetNotices, cardNotices, committedNotice, emiNotices, groceryNotice, tripNotices, wishNotices, type AiInputs, type WishLite } from "@/lib/notifications/rules";
 import type { LedgerRow } from "@/lib/data/types";
 
 const money = (n: number) => `$${Math.round(n)}`;
@@ -187,5 +187,40 @@ describe("applyState", () => {
       ["a", true],
       ["d", false],
     ]);
+  });
+});
+
+describe("budgetNotices with wishlist plans", () => {
+  it("near/over count spent + planned and say so", () => {
+    const [n] = budgetNotices([{ categoryId: "s", name: "Shopping", spent: 50, budget: 100, planned: 40 }], "2026-11-01", TODAY, money);
+    expect(n.id).toBe("budget|s|2026-11-01|near");
+    expect(n.detail).toContain("includes $40 planned");
+    expect(budgetNotices([{ categoryId: "s", name: "Shopping", spent: 50, budget: 100, planned: 0 }], "2026-11-01", TODAY, money)).toEqual([]);
+  });
+});
+
+describe("wishNotices", () => {
+  const w = (over: Partial<WishLite>): WishLite => ({ id: "w1", name: "Desk", status: "wanted", target_month: null, wait_until: null, ...over });
+  it("ready once the wait ends, for two weeks", () => {
+    expect(wishNotices([w({ wait_until: "2026-11-20" })], TODAY)).toEqual([]);
+    expect(wishNotices([w({ wait_until: "2026-11-18" })], TODAY).map((n) => n.id)).toEqual(["wish-ready|w1|2026-11-18"]);
+    expect(wishNotices([w({ wait_until: "2026-11-03" })], TODAY)).toEqual([]);
+  });
+  it("due this month, late once its month has passed, nothing later or decided", () => {
+    expect(wishNotices([w({ target_month: "2026-11-01" })], TODAY).map((n) => n.id)).toEqual(["wish-due|w1|2026-11-01"]);
+    const late = wishNotices([w({ target_month: "2026-09-01" })], TODAY);
+    expect(late.map((n) => [n.id, n.tone])).toEqual([["wish-late|w1|2026-11-01", "warn"]]);
+    expect(late[0].title).toBe("Desk was planned for September 2026");
+    expect(wishNotices([w({ target_month: "2026-12-01" })], TODAY)).toEqual([]);
+    expect(wishNotices([w({ target_month: "2026-11-01", status: "bought" })], TODAY)).toEqual([]);
+  });
+});
+
+describe("groceryNotice", () => {
+  it("one per day, names the first three", () => {
+    expect(groceryNotice([], TODAY)).toEqual([]);
+    const [n] = groceryNotice([{ name: "Milk" }, { name: "Eggs" }, { name: "Rice" }, { name: "Tea" }], TODAY);
+    expect(n).toMatchObject({ id: `grocery-due|${TODAY}`, title: "4 regular items due", href: "/items?tab=grocery" });
+    expect(n.detail).toBe("Milk, Eggs, Rice and 1 more. Add them to your grocery list.");
   });
 });

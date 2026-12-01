@@ -28,6 +28,8 @@ export type FormValues = {
   plan_touched: boolean;
   repeat: boolean; // income only, new transactions only: bi-weekly paychecks
   repeat_count: string;
+  /** wishlist item this purchase buys (Mark bought); saving marks it bought */
+  wish_id: string;
 };
 
 export type EntryDefaults = {
@@ -68,6 +70,7 @@ export function blankValues(app: EntryDefaults, preset?: Record<string, string>)
     plan_touched: false,
     repeat: false,
     repeat_count: String(DEFAULT_BIWEEKLY),
+    wish_id: "",
     ...(preset as Partial<FormValues>),
     // presets are strings; "1" turns "Spread this cost" on (Plans / EMIs empty states)
     ...(preset?.spread ? { spread: preset.spread === "1" } : {}),
@@ -108,5 +111,6 @@ export function toSaveInput(v: FormValues, o: { editId?: string; source: string;
     source: o.editId ? undefined : (o.source as EntrySource),
     plan,
     repeat: repeating ? { kind: "biweekly", count: Number(v.repeat_count) } : null,
+    wish_id: o.editId ? null : v.wish_id || null,
   } as TransactionInput;
 }

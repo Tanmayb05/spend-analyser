@@ -151,6 +151,44 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"grocery_items": {
+                  Row: {
+                    "checked_at": string | null,"created_at": string,"est_price": number | null,"id": string,"match_name": string | null,"merchant_id": string | null,"name": string,"note": string | null,"quantity": number | null,"receipt_item_id": string | null,"sort_order": number,"source": Database["public"]['Enums']["grocery_source"],"unit": string | null,"user_id": string
+                  }
+                  Insert: {
+                    "checked_at"?: string | null,"created_at"?: string,"est_price"?: number | null,"id"?: string,"match_name"?: string | null,"merchant_id"?: string | null,"name": string,"note"?: string | null,"quantity"?: number | null,"receipt_item_id"?: string | null,"sort_order"?: number,"source"?: Database["public"]['Enums']["grocery_source"],"unit"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "checked_at"?: string | null,"created_at"?: string,"est_price"?: number | null,"id"?: string,"match_name"?: string | null,"merchant_id"?: string | null,"name"?: string,"note"?: string | null,"quantity"?: number | null,"receipt_item_id"?: string | null,"sort_order"?: number,"source"?: Database["public"]['Enums']["grocery_source"],"unit"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "grocery_items_merchant_id_user_id_fkey"
+      columns: ["merchant_id","user_id"]
+isOneToOne: false
+      referencedRelation: "merchants"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "grocery_items_receipt_item_id_fkey"
+      columns: ["receipt_item_id"]
+isOneToOne: false
+      referencedRelation: "receipt_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"grocery_staples": {
+                  Row: {
+                    "match_name": string,"mode": string | null,"snoozed_until": string | null,"user_id": string
+                  }
+                  Insert: {
+                    "match_name": string,"mode"?: string | null,"snoozed_until"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "match_name"?: string,"mode"?: string | null,"snoozed_until"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"installments": {
                   Row: {
                     "amount_base": number,"due_date": string,"id": string,"plan_id": string,"seq": number,"user_id": string
@@ -274,13 +312,13 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "ai_enabled": boolean,"base_currency": string,"character_keys": boolean,"created_at": string,"dashboard_mode": Database["public"]['Enums']["ledger_mode"],"date_format": string,"default_entry_method": string,"default_payment_method_id": string | null,"default_spread_months": number,"display_name": string | null,"id": string,"locale": string,"shortcut_overrides": NonNullable<Json>,"theme": string,"timezone": string,"updated_at": string,"week_start": number
+                    "ai_enabled": boolean,"base_currency": string,"character_keys": boolean,"created_at": string,"dashboard_mode": Database["public"]['Enums']["ledger_mode"],"date_format": string,"default_entry_method": string,"default_payment_method_id": string | null,"default_spread_months": number,"display_name": string | null,"grocery_category_id": string | null,"id": string,"locale": string,"shortcut_overrides": NonNullable<Json>,"theme": string,"timezone": string,"updated_at": string,"week_start": number
                   }
                   Insert: {
-                    "ai_enabled"?: boolean,"base_currency"?: string,"character_keys"?: boolean,"created_at"?: string,"dashboard_mode"?: Database["public"]['Enums']["ledger_mode"],"date_format"?: string,"default_entry_method"?: string,"default_payment_method_id"?: string | null,"default_spread_months"?: number,"display_name"?: string | null,"id": string,"locale"?: string,"shortcut_overrides"?: NonNullable<Json>,"theme"?: string,"timezone"?: string,"updated_at"?: string,"week_start"?: number
+                    "ai_enabled"?: boolean,"base_currency"?: string,"character_keys"?: boolean,"created_at"?: string,"dashboard_mode"?: Database["public"]['Enums']["ledger_mode"],"date_format"?: string,"default_entry_method"?: string,"default_payment_method_id"?: string | null,"default_spread_months"?: number,"display_name"?: string | null,"grocery_category_id"?: string | null,"id": string,"locale"?: string,"shortcut_overrides"?: NonNullable<Json>,"theme"?: string,"timezone"?: string,"updated_at"?: string,"week_start"?: number
                   }
                   Update: {
-                    "ai_enabled"?: boolean,"base_currency"?: string,"character_keys"?: boolean,"created_at"?: string,"dashboard_mode"?: Database["public"]['Enums']["ledger_mode"],"date_format"?: string,"default_entry_method"?: string,"default_payment_method_id"?: string | null,"default_spread_months"?: number,"display_name"?: string | null,"id"?: string,"locale"?: string,"shortcut_overrides"?: NonNullable<Json>,"theme"?: string,"timezone"?: string,"updated_at"?: string,"week_start"?: number
+                    "ai_enabled"?: boolean,"base_currency"?: string,"character_keys"?: boolean,"created_at"?: string,"dashboard_mode"?: Database["public"]['Enums']["ledger_mode"],"date_format"?: string,"default_entry_method"?: string,"default_payment_method_id"?: string | null,"default_spread_months"?: number,"display_name"?: string | null,"grocery_category_id"?: string | null,"id"?: string,"locale"?: string,"shortcut_overrides"?: NonNullable<Json>,"theme"?: string,"timezone"?: string,"updated_at"?: string,"week_start"?: number
                   }
                   Relationships: [
                     {
@@ -288,6 +326,12 @@ isOneToOne: false
       columns: ["default_payment_method_id","id"]
 isOneToOne: false
       referencedRelation: "payment_methods"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "profiles_grocery_category_fk"
+      columns: ["grocery_category_id","id"]
+isOneToOne: false
+      referencedRelation: "categories"
       referencedColumns: ["id","user_id"]
     }
                   ]
@@ -472,6 +516,56 @@ isOneToOne: false
       referencedColumns: ["id","user_id"]
     }
                   ]
+                },"wishlist_items": {
+                  Row: {
+                    "category_id": string | null,"created_at": string,"currency": string,"decided_at": string | null,"id": string,"name": string,"note": string | null,"plan_kind": Database["public"]['Enums']["plan_kind"] | null,"plan_months": number | null,"price": number | null,"priority": number,"sort_order": number,"source_item": string | null,"status": Database["public"]['Enums']["wish_status"],"subcategory_id": string | null,"target_month": string | null,"transaction_id": string | null,"updated_at": string,"url": string | null,"user_id": string,"wait_until": string | null
+                  }
+                  Insert: {
+                    "category_id"?: string | null,"created_at"?: string,"currency": string,"decided_at"?: string | null,"id"?: string,"name": string,"note"?: string | null,"plan_kind"?: Database["public"]['Enums']["plan_kind"] | null,"plan_months"?: number | null,"price"?: number | null,"priority"?: number,"sort_order"?: number,"source_item"?: string | null,"status"?: Database["public"]['Enums']["wish_status"],"subcategory_id"?: string | null,"target_month"?: string | null,"transaction_id"?: string | null,"updated_at"?: string,"url"?: string | null,"user_id"?: string,"wait_until"?: string | null
+                  }
+                  Update: {
+                    "category_id"?: string | null,"created_at"?: string,"currency"?: string,"decided_at"?: string | null,"id"?: string,"name"?: string,"note"?: string | null,"plan_kind"?: Database["public"]['Enums']["plan_kind"] | null,"plan_months"?: number | null,"price"?: number | null,"priority"?: number,"sort_order"?: number,"source_item"?: string | null,"status"?: Database["public"]['Enums']["wish_status"],"subcategory_id"?: string | null,"target_month"?: string | null,"transaction_id"?: string | null,"updated_at"?: string,"url"?: string | null,"user_id"?: string,"wait_until"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wishlist_items_category_id_user_id_fkey"
+      columns: ["category_id","user_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "wishlist_items_subcategory_id_fkey"
+      columns: ["subcategory_id"]
+isOneToOne: false
+      referencedRelation: "subcategories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "wishlist_items_transaction_id_user_id_fkey"
+      columns: ["transaction_id","user_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                },"wishlist_prices": {
+                  Row: {
+                    "currency": string,"id": string,"item_id": string,"noted_at": string,"price": number,"user_id": string
+                  }
+                  Insert: {
+                    "currency": string,"id"?: string,"item_id": string,"noted_at"?: string,"price": number,"user_id"?: string
+                  }
+                  Update: {
+                    "currency"?: string,"id"?: string,"item_id"?: string,"noted_at"?: string,"price"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wishlist_prices_item_id_user_id_fkey"
+      columns: ["item_id","user_id"]
+isOneToOne: false
+      referencedRelation: "wishlist_items"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -538,7 +632,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ai_feature": "analysis"|"parse_text"|"parse_receipt"|"transcribe"|"categorize"|"merchants"|"items"|"anomalies"|"chat","category_kind": "expense"|"income","ledger_mode": "normalized"|"cash","plan_kind": "spread"|"emi","receipt_status": "pending"|"parsed"|"failed"|"inbox","trip_mode": "excluded"|"lump_sum"|"itemized","txn_source": "manual"|"text"|"receipt"|"voice"|"import","txn_type": "expense"|"income"|"refund"
+            "ai_feature": "analysis"|"parse_text"|"parse_receipt"|"transcribe"|"categorize"|"merchants"|"items"|"anomalies"|"chat","category_kind": "expense"|"income","grocery_source": "manual"|"suggested"|"ai","ledger_mode": "normalized"|"cash","plan_kind": "spread"|"emi","receipt_status": "pending"|"parsed"|"failed"|"inbox","trip_mode": "excluded"|"lump_sum"|"itemized","txn_source": "manual"|"text"|"receipt"|"voice"|"import","txn_type": "expense"|"income"|"refund","wish_status": "wanted"|"bought"|"skipped"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -658,7 +752,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "ai_feature": ["analysis", "parse_text", "parse_receipt", "transcribe", "categorize", "merchants", "items", "anomalies", "chat"],"category_kind": ["expense", "income"],"ledger_mode": ["normalized", "cash"],"plan_kind": ["spread", "emi"],"receipt_status": ["pending", "parsed", "failed", "inbox"],"trip_mode": ["excluded", "lump_sum", "itemized"],"txn_source": ["manual", "text", "receipt", "voice", "import"],"txn_type": ["expense", "income", "refund"]
+            "ai_feature": ["analysis", "parse_text", "parse_receipt", "transcribe", "categorize", "merchants", "items", "anomalies", "chat"],"category_kind": ["expense", "income"],"grocery_source": ["manual", "suggested", "ai"],"ledger_mode": ["normalized", "cash"],"plan_kind": ["spread", "emi"],"receipt_status": ["pending", "parsed", "failed", "inbox"],"trip_mode": ["excluded", "lump_sum", "itemized"],"txn_source": ["manual", "text", "receipt", "voice", "import"],"txn_type": ["expense", "income", "refund"],"wish_status": ["wanted", "bought", "skipped"]
           }
         }
 } as const
