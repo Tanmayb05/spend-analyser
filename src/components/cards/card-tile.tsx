@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, RotateCw, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Banknote, ChevronRight, ReceiptText, RotateCw, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,13 +12,11 @@ import { CardSettingsSheet, PaySheet, type CardSettings } from "./card-forms";
 import { CardFace, type CardLook } from "./card-face";
 import { FlipCard } from "./flip-card";
 import { utilBand, type CardPayment, type CardSummary } from "@/lib/cards";
-import { formatDay, formatMonth, relativeDays } from "@/lib/dates";
+import { formatDay, relativeDays } from "@/lib/dates";
 import { formatMoney, formatPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const toneVar = { good: "var(--good)", warn: "var(--warn)", bad: "var(--bad)" } as const;
-const ACTIVE_BAR = "var(--accent)";
-const QUIET_BAR = "var(--chart-muted)";
 
 /** Horizontal meter of utilization with 30% guide tick. */
 export function UtilMeter({ value, className }: { value: number; className?: string }) {
@@ -37,7 +36,6 @@ export function CardTile({ data, payments, settings, look, currency, today }: { 
   const money = (n: number) => formatMoney(n, currency);
   const s = data.statement;
   const band = data.utilization !== null ? utilBand(data.utilization) : null;
-  const histMax = Math.max(0.3, ...data.history.map((h) => h.utilization ?? 0));
   const rows: [string, string, boolean][] = [];
   if (data.available !== null) rows.push(["Available", money(data.available), true]);
   if (data.cycle) rows.push(["This cycle so far", money(data.unbilled), true]);
@@ -125,26 +123,18 @@ export function CardTile({ data, payments, settings, look, currency, today }: { 
         )}
       />
 
-      {data.utilization !== null && data.history.length > 1 ? (
-        <div className="mt-card border-t border-border pt-4">
-          <p className="text-label mb-2 text-muted">Utilization by month end</p>
-          <div className="relative flex h-20 items-end gap-1">
-            <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(0.3 / histMax) * 100}%` }} title="30% guide" />
-            {data.history.map((h) => {
-              const u = h.utilization ?? 0;
-              const current = h.month.slice(0, 7) === today.slice(0, 7);
-              return (
-                <div key={h.month} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${formatMonth(h.month)}: ${formatPercent(u)} · ${money(h.balance)}`}>
-                  <div className="mx-auto w-full max-w-7 rounded-t-sm" style={{ height: `${Math.max(2, (Math.max(0, u) / histMax) * 100)}%`, background: current ? ACTIVE_BAR : QUIET_BAR }} />
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-1 flex gap-1 text-xs text-faint">
-            {data.history.map((h) => <span key={h.month} className="min-w-0 flex-1 truncate text-center">{formatMonth(h.month, "short").slice(0, 1)}</span>)}
-          </div>
-        </div>
-      ) : null}
+      {/* the card's own statement: Activity filtered to it, with a running balance */}
+      <Link
+        href={`/transactions?pay=${data.card.id}`}
+        className="group mt-3 flex min-h-11 items-center gap-3 rounded-control px-2 text-sm transition-[background-color] duration-(--dur-fast) ease-(--ease-ui) hover:bg-surface-2"
+      >
+        <ReceiptText size={16} className="shrink-0 text-muted" />
+        <span className="min-w-0 flex-1">
+          <span className="font-medium">Transactions</span>
+          <span className="text-muted"> · with running balance</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-muted transition-transform duration-(--dur-fast) ease-(--ease-ui) group-hover:translate-x-0.5" />
+      </Link>
 
       {payments.length ? (
         <details className="mt-4">

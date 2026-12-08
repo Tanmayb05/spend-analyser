@@ -12,6 +12,10 @@ import { TxnTabs } from "@/components/transactions/txn-tabs";
 import { TabIntro, parseTxnTab } from "@/components/transactions/tab-intro";
 import { PlansView } from "@/components/plans/plans-view";
 import { CardsView } from "@/components/cards/cards-view";
+import { CardFocus } from "@/components/cards/card-focus";
+import { getCardData } from "@/lib/data/cards";
+import { chargeKey, paymentKey } from "@/lib/cards";
+import type { CardPaymentLine } from "@/components/transactions/ledger-item";
 import { AddFirst } from "@/components/dashboard/add-first";
 import { getReferenceData } from "@/lib/data/reference";
 import { getLedger, getTransactionExtras } from "@/lib/data/ledger";
@@ -54,7 +58,11 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
 
   // One fetch covers the Jan–Dec chart plus what the deltas need (prior year for Year view, prior Oct–Dec for Month view).
   const from = view === "year" ? `${year - 1}-01-01` : `${year - 1}-10-01`;
-  const all = await getLedger(from, yearEnd(year), Boolean(filters.trip));
+  // Filtered to a credit card: read the ledger the way the card bills it (spread purchases on their date, every trip
+  // itemised) so each row lines up with the card's running balance.
+  const creditCard = filters.payment ? ref.paymentMethods.find((p) => p.id === filters.payment && p.is_credit_card) ?? null : null;
+  const cardData = creditCard ? (await getCardData()).find((c) => c.summary.card.id === creditCard.id) ?? null : null;
+  const all = await getLedger(from, yearEnd(year), Boolean(filters.trip) || Boolean(cardData), cardData ? "cash" : "normalized");
 
   const catName = (id: string) => ref.categories.find((c) => c.id === id)?.name ?? "";
   const subName = (id: string | null) => (id ? ref.subcategories.find((s) => s.id === id)?.name ?? "" : "");
@@ -138,10 +146,26 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
   // the list shows everything that matches the filters: posted rows by day, scheduled ones under "Upcoming"
   const monthAll = view === "month" ? rowsInMonths(matched, month, month) : [];
   const extras = view === "month" ? await getTransactionExtras(monthAll.map((r) => r.txn_id)) : new Map();
-  const withLink = (r: (typeof all)[number]) => ({ ...r, external_url: r.txn_id ? extras.get(r.txn_id)?.external_url ?? null : null, notes: r.txn_id ? extras.get(r.txn_id)?.notes ?? null : null });
+  const running = (r: (typeof all)[number]) => (cardData && r.txn_id ? cardData.running.get(chargeKey(r.txn_id, r.plan_kind === "emi" ? r.installment_seq : null)) : undefined);
+  const withLink = (r: (typeof all)[number]) => ({
+    ...r,
+    external_url: r.txn_id ? extras.get(r.txn_id)?.external_url ?? null : null,
+    notes: r.txn_id ? extras.get(r.txn_id)?.notes ?? null : null,
+    ...(cardData ? { card_balance: running(r)?.balance ?? null, card_order: running(r)?.order ?? -1 } : {}),
+  });
+  // credit-card view: order same-day rows by the card's history so the balance reads top to bottom
+  const cardSorted = <T extends { entry_date: string; card_order?: number }>(list: T[]) =>
+    cardData ? [...list].sort((a, b) => (a.entry_date.localeCompare(b.entry_date) || (a.card_order ?? -1) - (b.card_order ?? -1)) * (sort === "oldest" ? 1 : -1)) : list;
   const futureMonth = month > monthStart(today);
-  const displayRows = monthAll.filter((r) => futureMonth || !r.is_scheduled).map(withLink);
+  const displayRows = cardSorted(monthAll.filter((r) => futureMonth || !r.is_scheduled).map(withLink));
   const upcomingRows = futureMonth ? [] : monthAll.filter((r) => r.is_scheduled).map(withLink);
+  // bill payments sit among the entries, but only when nothing else narrows the list (they have no category or merchant)
+  const cardPayments: CardPaymentLine[] =
+    cardData && view === "month" && activeFilterCount(filters) === 1
+      ? cardData.payments
+          .filter((p) => p.date.slice(0, 7) === month.slice(0, 7) && (futureMonth || p.date <= today))
+          .map((p) => ({ id: p.id, date: p.date, amount: p.amount, note: p.note ?? null, balance: cardData.running.get(paymentKey(p.id))?.balance ?? null, order: cardData.running.get(paymentKey(p.id))?.order ?? -1 }))
+      : [];
   // label the totals when scheduled rows exist this period and the month has started
   const periodHasScheduled = !futureMonth && rowsInMonths(matched, periodFrom, periodTo).some((r) => r.is_scheduled);
   const basis = periodHasScheduled ? (filters.sched ? ("Projected" as const) : ("Actual" as const)) : undefined;
@@ -216,6 +240,20 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
         <TxnTabs tab="activity" />
       </DashboardHeader>
       <TabIntro tab="activity" />
+      {cardData && creditCard ? (
+        <CardFocus
+          card={{ id: creditCard.id, name: creditCard.name, color: creditCard.color, network: creditCard.network, last4: cardData.last4s[0] ?? null }}
+          cards={ref.paymentMethods.filter((p) => p.is_credit_card).map((p) => ({ id: p.id, name: p.name, color: p.color, network: p.network, last4: null }))}
+          outstanding={cardData.summary.outstanding}
+          emiLocked={cardData.summary.emiLocked}
+          available={cardData.summary.available}
+          limit={cardData.summary.card.credit_limit}
+          utilization={cardData.summary.utilization}
+          statement={cardData.summary.statement}
+          currency={currency}
+          today={today}
+        />
+      ) : null}
       <FilterBar view={view} month={month} year={year} today={today} filters={filters} descriptions={descriptions} sort={sort} />
 
       {view === "year" ? (
@@ -249,8 +287,8 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
           {noData ? null : kpiStrip(false)}
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <Card className="min-w-0">
-              {monthAll.length ? (
-                <TxnList rows={displayRows} upcoming={upcomingRows} sort={sort} />
+              {monthAll.length || cardPayments.length ? (
+                <TxnList rows={displayRows} upcoming={upcomingRows} sort={sort} payments={cardPayments} />
               ) : noData ? (
                 <EmptyState title="No transactions yet" body="Add one, or import your spreadsheet." action={<AddFirst />} />
               ) : (

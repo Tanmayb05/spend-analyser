@@ -6,7 +6,7 @@ import { AnimatePresence, m } from "motion/react";
 import { toast } from "sonner";
 import { CheckSquare, Square, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LedgerItem, type LedgerRowWithLink } from "./ledger-item";
+import { CardPaymentItem, LedgerItem, type CardPaymentLine, type LedgerRowWithLink } from "./ledger-item";
 import { SwipeRow } from "./swipe-row";
 import { TxnDetail } from "./txn-detail";
 import { useBackSheet } from "@/hooks/use-back-nav";
@@ -21,7 +21,40 @@ import type { TxnSort } from "@/lib/analytics/filters";
 import { deleteTransactions, restoreTransactions } from "@/app/(app)/transactions/actions";
 import type { LedgerRow } from "@/lib/data/types";
 
-type Group = { key: string; title: string; note: string; rows: LedgerRow[]; showDate: boolean; upcoming?: boolean };
+type Group = { key: string; title: string; note: string; rows: LedgerRowWithLink[]; showDate: boolean; upcoming?: boolean; pays?: CardPaymentLine[] };
+
+type Line = { kind: "row"; row: LedgerRowWithLink; key: string } | { kind: "pay"; pay: CardPaymentLine; key: string };
+
+/**
+ * Credit-card view: put bill payments into the day groups (adding days that only have a payment) and order each day by
+ * the card's history so the running balance reads top to bottom. "Largest first" mixes them in by size.
+ */
+export function mergePayments<G extends { key: string; day: string | null; rows: LedgerRowWithLink[] }>(groups: G[], pays: CardPaymentLine[], sort: TxnSort, make: (day: string | null) => G): (G & { pays: CardPaymentLine[] })[] {
+  const out = groups.map((g) => ({ ...g, pays: [] as CardPaymentLine[] }));
+  for (const p of pays) {
+    const day = sort === "largest" ? null : p.date;
+    let g = out.find((x) => x.day === day);
+    if (!g) {
+      g = { ...make(day), pays: [] };
+      out.push(g);
+    }
+    g.pays.push(p);
+  }
+  if (sort !== "largest") out.sort((a, b) => ((a.day ?? "") < (b.day ?? "") ? -1 : 1) * (sort === "oldest" ? 1 : -1));
+  return out;
+}
+
+/** A group's rows and payments in display order. */
+export function groupLines(rows: LedgerRowWithLink[], pays: CardPaymentLine[], keys: string[], sort: TxnSort): Line[] {
+  const lines: Line[] = [...rows.map((row, i) => ({ kind: "row" as const, row, key: keys[i] })), ...pays.map((pay) => ({ kind: "pay" as const, pay, key: `pay-${pay.id}` }))];
+  if (!pays.length) return lines;
+  if (sort === "largest") {
+    const size = (l: Line) => (l.kind === "pay" ? l.pay.amount : Math.abs(Number(l.row.amount)));
+    return lines.sort((a, b) => size(b) - size(a));
+  }
+  const order = (l: Line) => (l.kind === "pay" ? l.pay.order : l.row.card_order ?? -1);
+  return lines.sort((a, b) => (order(a) - order(b)) * (sort === "oldest" ? 1 : -1));
+}
 
 /** Day groups (newest or oldest first), or one flat "largest first" group. */
 export function groupRows(rows: LedgerRow[], sort: TxnSort): { key: string; day: string | null; rows: LedgerRow[] }[] {
@@ -70,7 +103,7 @@ export function dayNote(rows: LedgerRow[], currency: string): string {
 }
 
 /** Day-grouped list with select mode + bulk delete (with undo). Scheduled rows sit in their own "Upcoming" group. */
-export function TxnList({ rows, upcoming = [], sort = "newest", tints }: { rows: LedgerRow[]; upcoming?: LedgerRow[]; sort?: TxnSort; /** tile colour per tintKey, to override the category colours */ tints?: Record<string, string> }) {
+export function TxnList({ rows, upcoming = [], sort = "newest", tints, payments = [] }: { rows: LedgerRowWithLink[]; upcoming?: LedgerRowWithLink[]; sort?: TxnSort; /** tile colour per tintKey, to override the category colours */ tints?: Record<string, string>; /** credit-card view: bill payments, shown among the entries */ payments?: CardPaymentLine[] }) {
   const app = useAppData();
   const router = useRouter();
   const [selecting, setSelecting] = useState(false);
@@ -78,13 +111,18 @@ export function TxnList({ rows, upcoming = [], sort = "newest", tints }: { rows:
   const [pending, start] = useTransition();
   const detail = useBackSheet<LedgerRowWithLink>(); // Back closes the detail sheet
 
-  const groups: Group[] = groupRows(rows, sort).map((g) => ({
-    key: g.key,
-    title: g.day ? formatDay(g.day) : "Largest first",
-    note: g.day ? dayNote(g.rows, app.currency) : "",
-    rows: g.rows,
-    showDate: !g.day,
-  }));
+  const groups: Group[] = mergePayments(groupRows(rows, sort), payments, sort, (day) => ({ key: day ?? "largest", day, rows: [] })).map((g) => {
+    const paid = g.pays.reduce((a, p) => a + p.amount, 0);
+    const spentNote = dayNote(g.rows, app.currency);
+    return {
+      key: g.key,
+      title: g.day ? formatDay(g.day) : "Largest first",
+      note: g.day ? spentNote || (paid ? `${formatMoney(paid, app.currency, { whole: paid >= 1000 })} paid` : "") : "",
+      rows: g.rows,
+      pays: g.pays,
+      showDate: !g.day,
+    };
+  });
   if (upcoming.length) {
     const sum = upcoming.reduce((a, r) => a + Number(r.spend) - Number(r.income), 0);
     const newestFirst = sort === "newest";
@@ -98,7 +136,7 @@ export function TxnList({ rows, upcoming = [], sort = "newest", tints }: { rows:
       upcoming: true,
     });
   }
-  const count = rows.length + upcoming.length;
+  const count = rows.length + upcoming.length + payments.length;
   const keys = useShortcuts();
   const stopSelecting = () => {
     setSelecting(false);
@@ -191,8 +229,16 @@ export function TxnList({ rows, upcoming = [], sort = "newest", tints }: { rows:
               </div>
               <div className="relative -mx-2 divide-y divide-border border-t border-border">
                 <AnimatePresence initial={false} mode="popLayout">
-                  {g.rows.map((r, i) => {
-                    const k = keysForRows[i];
+                  {groupLines(g.rows, g.pays ?? [], keysForRows, sort).map((line) => {
+                    const k = line.key;
+                    if (line.kind === "pay") {
+                      return (
+                        <m.div key={k} {...rowMotion} className={cn(selecting && "pl-11 opacity-60")}>
+                          <CardPaymentItem pay={line.pay} showDate={g.showDate} />
+                        </m.div>
+                      );
+                    }
+                    const r = line.row;
                     if (!selecting) {
                       return (
                         <m.div key={k} {...rowMotion}>

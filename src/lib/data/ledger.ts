@@ -3,13 +3,14 @@ import { requireUser } from "@/lib/supabase/server";
 import type { LedgerRow } from "./types";
 
 /** Smoothed view only: spread plans and EMIs become monthly installments (the only accounting mode the app exposes). */
-export async function getLedger(from: string, to: string, includeExcludedTrips = false): Promise<LedgerRow[]> {
+/** `cash` puts spread purchases on their purchase date (EMI stays per installment), which is how a card bills them. */
+export async function getLedger(from: string, to: string, includeExcludedTrips = false, mode: "normalized" | "cash" = "normalized"): Promise<LedgerRow[]> {
   const { supabase } = await requireUser();
   const all: LedgerRow[] = [];
   // PostgREST caps responses (default 1000 rows); page through.
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase
-      .rpc("ledger", { p_mode: "normalized", p_from: from, p_to: to, p_include_excluded_trips: includeExcludedTrips })
+      .rpc("ledger", { p_mode: mode, p_from: from, p_to: to, p_include_excluded_trips: includeExcludedTrips })
       .range(offset, offset + 999);
     if (error) throw new Error(error.message);
     all.push(...(data ?? []));

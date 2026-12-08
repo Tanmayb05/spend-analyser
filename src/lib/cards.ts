@@ -46,10 +46,12 @@ export type CardCharge = {
   date: ISODate;
   amount: number;
   /** EMI purchases: the bank bills these installments instead of the full amount */
-  emi?: { due_date: ISODate; amount: number }[];
+  emi?: { due_date: ISODate; amount: number; seq?: number }[];
+  /** entry time; orders same-day entries for the running balance */
+  created?: string;
 };
 
-export type CardPayment = { id: string; date: ISODate; amount: number; note?: string | null };
+export type CardPayment = { id: string; date: ISODate; amount: number; note?: string | null; created?: string };
 
 export type Statement = {
   closing: ISODate;
@@ -182,6 +184,35 @@ export function summarizeCard(card: CardConfig, charges: CardCharge[], payments:
     statement,
     history,
   };
+}
+
+/** Key for one line of card activity: a charge (`txnId:0`), an EMI installment (`txnId:seq`) or a payment (`pay:id`). */
+export const chargeKey = (txnId: string, seq?: number | null) => `${txnId}:${seq ?? 0}`;
+export const paymentKey = (id: string) => `pay:${id}`;
+
+export type RunningEntry = { balance: number; /** position in the card's history, oldest first */ order: number };
+
+/**
+ * Balance owed after each line of card activity, the way a statement runs it: purchases and refunds on their date,
+ * EMI purchases as each installment bills, payments subtracted. Starts from the opening balance; activity before
+ * `tracking_from` is left out (it is inside the opening balance). Same-day lines go in entry order.
+ */
+export function runningBalances(card: CardConfig, charges: CardCharge[], payments: CardPayment[]): Map<string, RunningEntry> {
+  const lines: { key: string; date: ISODate; created: string; delta: number }[] = [];
+  for (const c of charges) {
+    if (!counts(card, c.date)) continue;
+    if (c.emi?.length) c.emi.forEach((i, n) => lines.push({ key: chargeKey(c.id, i.seq ?? n + 1), date: i.due_date, created: `${c.created ?? ""}#${String(i.seq ?? n + 1).padStart(4, "0")}`, delta: i.amount }));
+    else lines.push({ key: chargeKey(c.id), date: c.date, created: c.created ?? "", delta: c.amount });
+  }
+  for (const p of payments) if (counts(card, p.date)) lines.push({ key: paymentKey(p.id), date: p.date, created: p.created ?? "", delta: -p.amount });
+  lines.sort((a, b) => a.date.localeCompare(b.date) || a.created.localeCompare(b.created) || a.key.localeCompare(b.key));
+  const out = new Map<string, RunningEntry>();
+  let b = card.opening_balance;
+  lines.forEach((l, order) => {
+    b += l.delta;
+    out.set(l.key, { balance: round2(b), order });
+  });
+  return out;
 }
 
 export type UtilBand = { label: string; tone: "good" | "warn" | "bad" };
