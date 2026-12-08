@@ -51,9 +51,9 @@ function Body({ p, onClose }: { p: PlanView; onClose: () => void }) {
 
   const fields: (GridField & { label: string; node: React.ReactNode })[] = [
     { key: "pm", label: "Per month", node: <span className="money">{formatMoney(p.perMonth, app.currency)}</span> },
-    { key: "paid", label: "Paid so far", node: <span className="money">{formatMoney(p.paid, app.currency)}</span> },
+    { key: "paid", label: emi ? "Paid so far" : "Counted so far", node: <span className="money">{formatMoney(p.paid, app.currency)}</span> },
     { key: "total", label: emi ? "Total to pay" : "Total counted", node: <span className="money">{formatMoney(p.total, app.currency)}</span> },
-    { key: "buy", label: emi ? "Purchase" : "Paid upfront", node: <><span className="money">{formatMoney(p.purchaseAmount, app.currency)}</span> · {formatDay(p.purchaseDate)}</> },
+    { key: "buy", label: emi ? "Started" : "Paid in full", node: <><span className="money">{formatMoney(p.purchaseAmount, app.currency)}</span> · {formatDay(p.purchaseDate)}</> },
   ];
   if (p.interest > 0) fields.push({ key: "int", label: "Interest", node: <span className="money">{formatMoney(p.interest, app.currency)}</span> });
   const spans = new Map(packFields(fields).map((f) => [f.key, f.span]));
@@ -79,10 +79,10 @@ function Body({ p, onClose }: { p: PlanView; onClose: () => void }) {
         </div>
         <div className="shrink-0 text-right">
           <p className="num-lg text-2xl font-medium">{formatMoney(done ? p.total : left, app.currency, { whole: true })}</p>
-          <p className="text-xs text-muted">{done ? "in total" : "left to go"}</p>
+          <p className="text-xs text-muted">{done ? "in total" : emi ? "left to pay" : "left to count"}</p>
           <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
             {done ? <Badge tone="good">Finished</Badge> : null}
-            <Badge tone={emi ? "warn" : "accent"}>{emi ? "EMI" : "Paid upfront"}</Badge>
+            <Badge tone={emi ? "warn" : "accent"}>{emi ? "Monthly bill" : "Paid in full"}</Badge>
           </div>
         </div>
       </div>

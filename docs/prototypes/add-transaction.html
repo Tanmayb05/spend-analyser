@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Add transaction prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+/* ---------- Tokens: copied from src/app/globals.css ---------- */
+:root { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root {
+  --bg: light-dark(#f2ece0, #161412);
+  --surface: light-dark(#faf6ed, #1e1b18);
+  --surface-2: light-dark(#f6f0e4, #26231f);
+  --surface-3: light-dark(#e9e0cf, #2f2b26);
+  --border: light-dark(#ddd3c0, #38332d);
+  --text: light-dark(#1e1a14, #e8e2d6);
+  --muted: light-dark(#665d50, #a9a193);
+  --faint: light-dark(#6f6658, #948c7e);
+  --accent: light-dark(#3363d2, #7aa5ff);
+  --accent-fg: light-dark(#ffffff, #0b1020);
+  --good: light-dark(#1a7436, #4fb97a);
+  --warn: light-dark(#8c5d00, #e0aa3a);
+  --bad: light-dark(#bc3434, #ec6f6d);
+  --c1: light-dark(#2a78d6, #3987e5); --c2: light-dark(#eb6834, #d95926); --c3: light-dark(#1baf7a, #199e70);
+  --c4: light-dark(#eda100, #c98500); --c5: light-dark(#e87ba4, #d55181); --c6: #008300;
+  --c7: light-dark(#4a3aa7, #9085e9); --c8: light-dark(#e34948, #e66767);
+  --shadow-color: light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0));
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 150ms; --dur-base: 200ms; --dur-slow: 320ms;
+  --r-control: 10px; --r-inset: 8px; --r-card: 16px; --r-panel: 20px;
+  --accent-15: color-mix(in oklab, var(--accent) 15%, transparent);
+  --accent-8: color-mix(in oklab, var(--accent) 8%, transparent);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 14px/1.45 "Geist", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.money { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; text-align: right; }
+.num-lg { font-family: "Geist", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.card-title { font-family: "Bricolage Grotesque", sans-serif; font-weight: 500; }
+.muted { color: var(--muted); } .faint { color: var(--faint); }
+.xs { font-size: 12px; } .sm { font-size: 13px; }
+svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+svg.i.s16 { width: 16px; height: 16px; }
+
+/* ---------- Prototype chrome (not part of the design) ---------- */
+.proto-bar {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+  padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 13px;
+}
+.proto-bar b { font-weight: 500; }
+.proto-bar .grp { display: flex; gap: 6px; align-items: center; }
+.stage { display: flex; justify-content: center; padding: 32px 24px 80px; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+.notes { max-width: 340px; font-size: 13px; color: var(--muted); }
+.notes h3 { color: var(--text); font-size: 14px; font-weight: 500; margin: 20px 0 6px; }
+.notes ol, .notes ul { padding-left: 18px; margin: 0; }
+.notes li { margin: 4px 0; }
+
+/* ---------- Primitives ---------- */
+.seg { display: flex; padding: 3px; gap: 2px; border-radius: var(--r-control); background: var(--surface-2); border: 1px solid var(--border); }
+.seg button { flex: 1; border: 1px solid transparent; background: none; padding: 7px 10px; border-radius: 8px; color: var(--muted); transition: background-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui); }
+.seg button:hover { color: var(--text); }
+.seg button[aria-pressed="true"] { background: var(--accent-15); border-color: var(--accent); color: var(--text); }
+.seg.sm button { padding: 4px 10px; font-size: 13px; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 13px; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui); }
+.chip:hover { background: var(--surface-3); }
+.chip[aria-pressed="true"] { background: var(--accent-15); border-color: var(--accent); }
+.chip.dashed { border-style: dashed; color: var(--muted); background: none; }
+.dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; height: 44px; padding: 0 18px; border-radius: var(--r-control); border: 1px solid transparent; font-weight: 500; transition: background-color var(--dur-fast) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); }
+.btn.primary:hover { opacity: 0.92; }
+.btn.outline { border-color: var(--border); background: var(--surface-2); }
+.btn.outline:hover { background: var(--surface-3); }
+.btn.ghost { background: none; color: var(--muted); }
+.btn.ghost:hover { background: var(--surface-3); color: var(--text); }
+.btn.icon { width: 40px; padding: 0; height: 40px; }
+.btn.sm { height: 34px; padding: 0 12px; font-size: 13px; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+kbd { font-family: "Geist Mono", monospace; font-size: 11px; padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; opacity: 0.7; }
+
+.label { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+.label span { font-weight: 400; color: var(--faint); }
+.label .lt { color: var(--text); font-weight: 500; }
+.label .lt span { color: var(--faint); font-weight: 400; }
+/* shortcut hints: desktop only */
+kbd.k, .k kbd { margin-left: 2px; }
+.sheet.phone .k, .sheet.phone .k-row { display: none !important; }
+.k-row { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--faint); }
+.seg button kbd.k { margin-left: 6px; }
+.subs { display: flex; flex-wrap: wrap; gap: 6px; }
+.day.other { width: auto; min-width: 64px; padding: 6px 10px; }
+.day.other b { font-size: 13px; }
+.wheel-pop { width: 260px; }
+.wheel { position: relative; height: 180px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; border-radius: var(--r-inset); outline: none; }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.wheel-pad { height: 72px; }
+.wheel-band { position: sticky; top: 72px; height: 36px; margin-bottom: -36px; border-radius: var(--r-inset); background: var(--accent-15); border: 1px solid var(--accent); pointer-events: none; }
+.wheel-item { height: 36px; scroll-snap-align: center; display: flex; gap: 10px; align-items: center; padding: 0 12px; cursor: pointer; transition: opacity var(--dur-fast) var(--ease-ui); }
+.wheel-item b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wheel-item .nm { flex: 1; font-size: 13px; color: var(--muted); }
+.help-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; z-index: 70; }
+.help { width: 420px; max-height: 85vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 20px 24px; box-shadow: 0 12px 32px var(--shadow-color); }
+.help-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.help-row:last-child { border-bottom: 0; }
+.help-row kbd { margin-left: 4px; }
+.input { width: 100%; height: 44px; padding: 0 14px; border-radius: var(--r-control); border: 1px solid var(--border); background: var(--surface-2); outline: none; transition: border-color var(--dur-fast) var(--ease-ui); }
+.input:focus { border-color: var(--accent); }
+.input::placeholder { color: var(--faint); }
+
+/* ---------- Sheet ---------- */
+.sheet {
+  width: 480px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel);
+  box-shadow: 0 12px 32px var(--shadow-color); display: flex; flex-direction: column; max-height: calc(100vh - 120px); overflow: hidden;
+}
+.sheet.phone { width: 390px; max-height: 800px; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 12px; }
+.sheet-head h2 { margin: 0; font-size: 18px; }
+.sheet-body { padding: 4px 24px 24px; overflow-y: auto; flex: 1; }
+.sheet.phone .sheet-head, .sheet.phone .sheet-body { padding-left: 16px; padding-right: 16px; }
+.sheet-foot { border-top: 1px solid var(--border); padding: 12px 24px; display: flex; gap: 8px; align-items: center; background: var(--surface); }
+.sheet.phone .sheet-foot { padding: 12px 16px; }
+.stack > * + * { margin-top: 20px; }
+
+/* ---------- Describe it ---------- */
+.composer { border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--r-card); padding: 12px; transition: border-color var(--dur-fast) var(--ease-ui); }
+.composer:focus-within { border-color: var(--accent); }
+.hl-wrap { position: relative; }
+.hl-wrap textarea, .hl-mirror {
+  font: 16px/1.5 "Geist", sans-serif; padding: 4px 4px; margin: 0; border: 0; width: 100%;
+  white-space: pre-wrap; word-wrap: break-word; letter-spacing: normal;
+}
+.hl-wrap textarea { position: relative; background: transparent; resize: none; outline: none; color: var(--text); min-height: 56px; caret-color: var(--accent); z-index: 1; overflow: hidden; }
+.hl-wrap textarea::placeholder { color: var(--faint); }
+.hl-mirror { position: absolute; inset: 0; color: transparent; pointer-events: none; }
+.hl-mirror mark { color: transparent; border-radius: 4px; padding: 1px 0; }
+mark.k-amount { background: var(--accent-15); box-shadow: inset 0 -2px 0 var(--accent); }
+mark.k-merchant { background: color-mix(in oklab, var(--c3) 18%, transparent); }
+mark.k-date { background: color-mix(in oklab, var(--c4) 20%, transparent); }
+mark.k-category { background: color-mix(in oklab, var(--c5) 20%, transparent); }
+mark.k-pay { background: color-mix(in oklab, var(--c7) 22%, transparent); }
+mark.k-type { background: color-mix(in oklab, var(--good) 20%, transparent); }
+.composer-tools { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--faint); padding: 0 4px; margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.rec { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--bad); margin-right: auto; padding-left: 4px; }
+.rec .bars { display: flex; gap: 2px; align-items: center; height: 16px; }
+.rec .bars span { width: 3px; background: var(--bad); border-radius: 2px; transition: height 90ms linear; }
+
+.sugg { display: flex; flex-direction: column; }
+.sugg button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 4px; border: 0; background: none; border-bottom: 1px solid var(--border); }
+.sugg button:last-child { border-bottom: 0; }
+.sugg button:hover .t { color: var(--accent); }
+
+/* Ledger preview rows (look exactly like the Transactions list) */
+.ledger { border: 1px solid var(--border); border-radius: var(--r-card); overflow: hidden; }
+.ledger-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.row { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.row:last-child { border-bottom: 0; }
+.row-main { display: flex; gap: 12px; align-items: center; }
+.avatar { width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; font-weight: 500; font-size: 14px; flex-shrink: 0; background: var(--surface-3); color: var(--text); }
+.row-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-sub { font-size: 13px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.row-amt { margin-left: auto; font-size: 16px; font-weight: 500; }
+.row-amt.income { color: var(--good); }
+.row-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-left: 48px; }
+.fchip { height: 28px; font-size: 12px; padding: 0 10px; }
+.fchip.guess { border-style: dashed; }
+.fchip.missing { border-color: var(--warn); color: var(--warn); border-style: dashed; background: none; }
+.impact { margin-top: 10px; padding-left: 48px; font-size: 12px; color: var(--muted); }
+.meter { height: 4px; border-radius: 999px; background: var(--surface-3); margin-top: 6px; position: relative; overflow: hidden; }
+.meter span { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; }
+.meter .was { background: var(--muted); }
+.meter .add { background: var(--accent); }
+.meter .add.over { background: var(--bad); }
+.ai-note { display: flex; gap: 10px; align-items: center; padding: 10px 16px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--border); background: var(--surface-2); }
+
+/* Popover (used for fixing a field) */
+.pop { position: fixed; z-index: 50; width: 260px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: 0 8px 24px var(--shadow-color), 0 0 0 1px var(--border); padding: 8px; }
+.pop .opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: var(--r-inset); text-align: left; }
+.pop .opt:hover, .pop .opt[data-active="true"] { background: var(--surface-3); }
+.pop input { margin-bottom: 6px; height: 36px; }
+
+/* ---------- Form ---------- */
+.amount-hero { border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--r-card); padding: 16px 16px 12px; transition: border-color var(--dur-fast) var(--ease-ui); }
+.amount-hero:focus-within { border-color: var(--accent); }
+.amount-line { display: flex; align-items: baseline; gap: 8px; }
+.cur-btn { border: 1px solid var(--border); background: var(--surface); border-radius: var(--r-control); height: 32px; padding: 0 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; align-self: center; }
+.amount-input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; text-align: right; font: 500 32px/1.1 "Geist", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.amount-input::placeholder { color: var(--faint); }
+.amount-sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); min-height: 18px; }
+.amount-sub .money { color: var(--text); }
+.pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.pad button { height: 48px; border-radius: var(--r-control); border: 1px solid var(--border); background: var(--surface); font: 500 18px "Geist", sans-serif; font-variant-numeric: tabular-nums; transition: background-color var(--dur-fast) var(--ease-ui); }
+.pad button:active { background: var(--surface-3); }
+.pad button.op { color: var(--accent); }
+.pad button.done { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-size: 15px; }
+
+.combo { position: relative; }
+.combo .avatar { position: absolute; left: 8px; top: 6px; width: 32px; height: 32px; font-size: 13px; }
+.combo .input { padding-left: 48px; height: 44px; }
+.combo-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 10; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: 0 8px 24px var(--shadow-color); padding: 6px; max-height: 280px; overflow-y: auto; }
+.combo-list .opt { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px; border: 0; background: none; border-radius: var(--r-inset); text-align: left; }
+.combo-list .opt:hover, .combo-list .opt[data-active="true"] { background: var(--surface-3); }
+.combo-list .opt .avatar { position: static; width: 30px; height: 30px; font-size: 12px; }
+.filled { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.filled button { border: 0; background: none; color: var(--accent); padding: 0; font-size: 12px; }
+
+.cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sheet.phone .cat-grid { grid-template-columns: repeat(3, 1fr); }
+.cat { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; border-radius: var(--r-control); border: 1px solid var(--border); background: var(--surface-2); text-align: left; font-size: 13px; transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui); }
+.cat:hover { background: var(--surface-3); }
+.cat[aria-pressed="true"] { background: var(--accent-15); border-color: var(--accent); }
+.cat .bar { width: 100%; height: 3px; border-radius: 999px; background: var(--surface-3); position: relative; overflow: hidden; }
+.cat .bar span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; }
+.cat small { font-size: 12px; color: var(--faint); }
+
+.days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.day { flex: 0 0 auto; width: 52px; padding: 6px 0; border-radius: var(--r-control); border: 1px solid var(--border); background: var(--surface-2); display: flex; flex-direction: column; align-items: center; gap: 0; transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui); }
+.day:hover { background: var(--surface-3); }
+.day[aria-pressed="true"] { background: var(--accent-15); border-color: var(--accent); }
+.day small { font-size: 12px; color: var(--muted); }
+.day b { font-weight: 500; font-size: 16px; font-variant-numeric: tabular-nums; }
+
+.cards { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.pcard { flex: 0 0 auto; width: 128px; height: 76px; border-radius: var(--r-control); border: 1px solid var(--border); background: var(--surface-2); padding: 10px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui); }
+.pcard:hover { background: var(--surface-3); }
+.pcard[aria-pressed="true"] { background: var(--accent-15); border-color: var(--accent); }
+.pcard .stripe { width: 24px; height: 4px; border-radius: 999px; }
+.pcard .nm { font-size: 13px; font-weight: 500; }
+.pcard .l4 { font-family: "Geist Mono", monospace; font-size: 12px; color: var(--muted); }
+
+.fold { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; background: none; padding: 4px 0; color: var(--muted); font-size: 13px; }
+.fold:hover { color: var(--text); }
+.sub-card { margin-top: 8px; border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--r-card); padding: 16px; }
+.toggle-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
+.toggle-row input { width: 22px; height: 22px; accent-color: var(--accent); flex-shrink: 0; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.grid3 .input { height: 40px; padding: 0 10px; background: var(--surface); }
+.sched { display: flex; gap: 4px; align-items: flex-end; margin-top: 14px; padding-top: 4px; border-bottom: 1px solid var(--border); padding-bottom: 6px; overflow-x: auto; scrollbar-width: none; }
+.sched-col { flex: 1 0 22px; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 66px; justify-content: flex-end; }
+.sched-bar { width: 100%; max-width: 22px; border-radius: 4px 4px 0 0; background: var(--chart-n2, var(--muted)); opacity: 0.55; }
+.sched-bar.now { background: var(--accent); opacity: 1; }
+.sched-col small { font-size: 12px; color: var(--faint); white-space: nowrap; }
+.split-row {display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.split-row:last-child { border-bottom: 0; }
+.split-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.split-ctl .seg { flex: 0 1 auto; }
+.split-list { margin-top: 10px; border-top: 1px solid var(--border); }
+.split-row .who { flex: 1; min-width: 0; }
+.split-row .who b { display: block; font-weight: 500; }
+.split-row .amt-in { width: 96px; height: 34px; padding: 0 10px; text-align: right; background: var(--surface); }
+.split-row .pct { display: flex; align-items: center; gap: 4px; }
+.split-row .pct .amt-in { width: 64px; }
+.split-row .rm { border: 0; background: none; color: var(--faint); padding: 4px; border-radius: var(--r-inset); display: grid; place-items: center; }
+.split-row .rm:hover { color: var(--text); background: var(--surface-3); }
+.split-sum { margin: 10px 0 0; }
+.pick-btn { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
+.pick-btn .grow { flex: 1; min-width: 0; }
+.wheel-item b.code { width: 36px; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--r-control); padding: 10px 14px; display: flex; gap: 14px; align-items: center; box-shadow: 0 8px 24px var(--shadow-color); z-index: 60; font-size: 13px; }
+.toast button { border: 0; background: none; color: var(--accent); font-weight: 500; padding: 0; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <b>Prototype · Add transaction</b>
+  <div class="grp">Mode <div class="seg sm" id="pMode"><button data-v="describe" aria-pressed="true">Describe it</button><button data-v="form">Form</button></div></div>
+  <div class="grp">Width <div class="seg sm" id="pWidth"><button data-v="desktop" aria-pressed="true">Desktop</button><button data-v="phone">Phone</button></div></div>
+  <div class="grp">Theme <div class="seg sm" id="pTheme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light">Light</button></div></div>
+  <span class="faint xs">Fake data, nothing saves</span>
+</div>
+
+<div class="stage">
+  <div class="sheet" id="sheet" role="dialog" aria-label="Add transaction">
+    <div class="sheet-head">
+      <h2 class="card-title">Add transaction</h2>
+      <span style="display:flex;align-items:center;gap:6px"><kbd class="k">Esc</kbd><button class="btn ghost icon" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+    </div>
+    <div class="sheet-body">
+      <div class="seg" id="modeSeg" style="margin-bottom:20px"><button data-v="describe" aria-pressed="true" aria-keyshortcuts="Alt+D">Describe it <kbd class="k">⌥D</kbd></button><button data-v="form" aria-keyshortcuts="Alt+F">Form <kbd class="k">⌥F</kbd></button></div>
+      <div id="describeView"></div>
+      <div id="formView" class="hidden"></div>
+    </div>
+    <div class="sheet-foot" id="foot"></div>
+  </div>
+
+  <aside class="notes" id="notes"></aside>
+</div>
+
+<div id="popHost"></div>
+<div id="toastHost"></div>
+
+<script>
+/* =====================================================================
+   Fake data (stands in for useAppData()).
+   ===================================================================== */
+const TODAY = new Date(2026, 11, 8); // Tue 8 Dec 2026
+const CUR = "USD";
+const CATS = [
+  { id: "groc", name: "Groceries", color: "--c3", budget: 450, spent: 312.4, words: ["groceries", "grocery", "food shop", "milk", "eggs", "veggies"] },
+  { id: "dine", name: "Dining", color: "--c2", budget: 250, spent: 231.1, words: ["lunch", "dinner", "breakfast", "coffee", "brunch", "pizza", "takeout", "drinks"] },
+  { id: "tran", name: "Transport", color: "--c1", budget: 180, spent: 64.0, words: ["uber", "lyft", "gas", "fuel", "parking", "bus", "train", "metro"] },
+  { id: "shop", name: "Shopping", color: "--c5", budget: 300, spent: 140.0, words: ["clothes", "shoes", "amazon order", "shirt"] },
+  { id: "bill", name: "Bills", color: "--c7", budget: 900, spent: 820.0, words: ["rent", "electric", "internet", "phone bill", "utilities"] },
+  { id: "ent", name: "Entertainment", color: "--c4", budget: 120, spent: 35.0, words: ["movie", "movies", "netflix", "spotify", "concert", "tickets", "game"] },
+  { id: "hlth", name: "Health", color: "--c8", budget: 100, spent: 0, words: ["pharmacy", "doctor", "gym", "medicine"] },
+  { id: "trav", name: "Travel", color: "--c6", budget: 0, spent: 0, words: ["flight", "hotel", "airbnb"] },
+];
+const INCOME_CATS = [{ id: "sal", name: "Salary", color: "--c3" }, { id: "side", name: "Side income", color: "--c1" }, { id: "gift", name: "Gifts", color: "--c5" }];
+const PAYS = [
+  { id: "sapph", name: "Sapphire", last4: "4821", color: "--c1", words: ["sapphire", "chase"] },
+  { id: "amex", name: "Amex Gold", last4: "1004", color: "--c4", words: ["amex", "gold"] },
+  { id: "debit", name: "Debit", last4: "7730", color: "--c3", words: ["debit", "checking"] },
+  { id: "cash", name: "Cash", last4: "", color: "--c6", words: ["cash"] },
+];
+const DEFAULT_PAY = "sapph";
+const MERCHANTS = [
+  { name: "Kroger", cat: "groc", pay: "debit", usual: 54.2, count: 23 },
+  { name: "Trader Joe's", cat: "groc", pay: "sapph", usual: 38.75, count: 11 },
+  { name: "Starbucks", cat: "dine", pay: "amex", usual: 6.45, count: 31 },
+  { name: "Chipotle", cat: "dine", pay: "amex", usual: 13.8, count: 9 },
+  { name: "Uber", cat: "tran", pay: "sapph", usual: 18.3, count: 14 },
+  { name: "Shell", cat: "tran", pay: "sapph", usual: 41.0, count: 6 },
+  { name: "Amazon", cat: "shop", pay: "sapph", usual: 27.99, count: 17 },
+  { name: "Target", cat: "shop", pay: "debit", usual: 46.1, count: 8 },
+  { name: "Netflix", cat: "ent", pay: "sapph", usual: 15.49, count: 12 },
+  { name: "CVS", cat: "hlth", pay: "debit", usual: 12.6, count: 4 },
+  { name: "Duke Energy", cat: "bill", pay: "debit", usual: 88.0, count: 10 },
+];
+const RECENT_TEXT = ["54.20 kroger yesterday", "6.45 starbucks", "uber 18 to airport on friday @amex"];
+const SYM = { USD: "$", EUR: "€", GBP: "£", INR: "₹", CAD: "CA$" };
+const FX = { USD: 1, EUR: 1.08, GBP: 1.27, INR: 0.012, CAD: 0.73 };
+
+const catById = (id) => CATS.find((c) => c.id === id) || INCOME_CATS.find((c) => c.id === id);
+const payById = (id) => PAYS.find((p) => p.id === id);
+const fmt = (n, cur = CUR) => (n < 0 ? "−" : "") + (SYM[cur] ?? cur + " ") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayLabel = (d) => sameDay(d, TODAY) ? "Today" : sameDay(d, addDays(TODAY, -1)) ? "Yesterday" : `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const initials = (s) => (s || "?").replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+const avatarStyle = (catId) => { const c = catById(catId); return c ? `background: color-mix(in oklab, var(${c.color}) 22%, var(--surface-3));` : ""; };
+const icon = (d, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24">${d}</svg>`;
+const I = {
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6M16 12h-6M13 16h-3"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  keypad: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  split: '<path d="M16 3h5v5M8 3H3v5M21 3l-7 7M3 3l7 7M12 22v-8"/>',
+  back: '<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6M12 9l6 6"/>',
+};
+
+/* =====================================================================
+   Local parser: runs on every keystroke, no AI call.
+   Returns entries with fields + the text ranges it used (for highlighting).
+   Anything it can't place is left for AI ("Ask AI to fill the gaps").
+   ===================================================================== */
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+function parseEntry(text, offset) {
+  const marks = [];
+  const lower = text.toLowerCase();
+  const take = (re, kind) => { const m = re.exec(lower); if (!m) return null; const s = m.index + (m[0].length - m[0].trimStart().length); marks.push({ s: offset + s, e: offset + m.index + m[0].length, kind }); return m; };
+  const e = { amount: null, currency: CUR, date: TODAY, merchant: null, cat: null, pay: null, type: "expense", src: {} };
+
+  // type
+  let m = take(/\b(got paid|paycheck|salary|refund(ed)?|returned)\b/, "type");
+  if (m) { e.type = /refund|return/.test(m[1]) ? "refund" : "income"; e.src.type = "typed"; }
+
+  // amount (supports simple math like 12+8.5, and currency symbols/words)
+  m = take(/(?:([$€£₹])\s?)?(\d+(?:[.,]\d{1,2})?(?:\s?[+\-x*]\s?\d+(?:[.,]\d{1,2})?)*)(?:\s?(usd|eur|euros?|gbp|inr|rs|rupees|cad|dollars|bucks))?/, "amount");
+  if (m) {
+    const expr = m[2].replace(/,/g, ".").replace(/x/g, "*");
+    try { e.amount = Math.round(Function(`"use strict";return (${expr})`)() * 100) / 100; } catch { e.amount = null; }
+    const sym = m[1], word = m[3];
+    if (sym) e.currency = Object.keys(SYM).find((k) => SYM[k] === sym) || CUR;
+    if (word) e.currency = /eur/.test(word) ? "EUR" : /gbp/.test(word) ? "GBP" : /inr|rs|rupee/.test(word) ? "INR" : /cad/.test(word) ? "CAD" : "USD";
+    e.src.amount = "typed";
+  }
+
+  // date
+  if ((m = take(/\b(today|tonight|this morning)\b/, "date"))) { e.date = TODAY; e.src.date = "typed"; }
+  else if ((m = take(/\b(yesterday|last night)\b/, "date"))) { e.date = addDays(TODAY, -1); e.src.date = "typed"; }
+  else if ((m = take(/\b(?:on |last )?(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/, "date"))) {
+    const target = WEEKDAYS.findIndex((w) => w.startsWith(m[1]));
+    let back = (TODAY.getDay() - target + 7) % 7 || 7;
+    e.date = addDays(TODAY, -back); e.src.date = "typed";
+  } else if ((m = take(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s(\d{1,2})\b/, "date"))) {
+    e.date = new Date(2026, MON.findIndex((x) => x.toLowerCase() === m[1]), Number(m[2])); e.src.date = "typed";
+  } else if ((m = take(/\b(\d+) days? ago\b/, "date"))) { e.date = addDays(TODAY, -Number(m[1])); e.src.date = "typed"; }
+
+  // payment: @tag, "on amex", "with cash"
+  for (const p of PAYS) {
+    const re = new RegExp(`(?:@|\\bon |\\bwith |\\bpaid |\\bby )(?:my )?(${p.words.join("|")})\\b|@${p.id}\\b`);
+    if ((m = take(re, "pay"))) { e.pay = p.id; e.src.pay = "typed"; break; }
+  }
+
+  // explicit category: #dining
+  if ((m = take(/#([a-z]+)/, "category"))) {
+    const c = [...CATS, ...INCOME_CATS].find((c) => c.name.toLowerCase().startsWith(m[1]));
+    if (c) { e.cat = c.id; e.src.cat = "typed"; }
+  }
+
+  // known merchant
+  for (const mc of [...MERCHANTS].sort((a, b) => b.name.length - a.name.length)) {
+    const key = mc.name.toLowerCase().replace(/'/g, "'?");
+    if ((m = take(new RegExp(`\\b${key}\\b`), "merchant"))) { e.merchant = mc.name; e.src.merchant = "typed"; break; }
+  }
+  // unknown merchant: "at X" / "from X"
+  if (!e.merchant && (m = take(/\b(?:at|from) ([a-z][a-z'&]+(?: [a-z][a-z'&]+)?)/, "merchant"))) {
+    e.merchant = m[1].replace(/\b\w/g, (c) => c.toUpperCase()); e.src.merchant = "typed"; e.newMerchant = true;
+  }
+
+  // category from words
+  if (!e.cat) for (const c of CATS) {
+    const w = c.words.find((w) => new RegExp(`\\b${w}\\b`).test(lower));
+    if (w) { take(new RegExp(`\\b${w}\\b`), "category"); e.cat = c.id; e.src.cat = "word"; break; }
+  }
+  if (e.type === "income" && !e.cat) { e.cat = "sal"; e.src.cat = "guess"; }
+
+  // fill from merchant memory
+  const known = MERCHANTS.find((x) => x.name === e.merchant);
+  if (known) {
+    if (!e.cat) { e.cat = known.cat; e.src.cat = "memory"; }
+    if (e.cat === known.cat && typeof MERCHANT_SUB !== "undefined" && MERCHANT_SUB[known.name]) { e.sub = MERCHANT_SUB[known.name]; e.src.sub = "memory"; }
+    if (!e.pay) { e.pay = known.pay; e.src.pay = "memory"; }
+  }
+  if (!e.pay) { e.pay = DEFAULT_PAY; e.src.pay = "default"; }
+
+  // leftover words become the note
+  let rest = text.split("");
+  marks.forEach((mk) => { for (let i = mk.s - offset; i < mk.e - offset; i++) rest[i] = " "; });
+  e.note = rest.join("").replace(/\b(at|on|for|from|with|to|my|and|the|a|i|spent|paid|bought|got)\b/gi, " ").replace(/\s+/g, " ").trim();
+  if (!e.merchant && e.note) { e.merchant = e.note.replace(/\b\w/g, (c) => c.toUpperCase()); e.src.merchant = "rest"; e.note = ""; }
+  return { e, marks };
+}
+function parseAll(text) {
+  const entries = [], marks = [];
+  // several entries: new line, ";" or ", and"/"and" before another amount
+  const re = /\n|;|,\s*(?:and\s+)?(?=[$€£₹]?\d)|\band\s+(?=[$€£₹]?\d)/g;
+  let last = 0, m;
+  const chunks = [];
+  while ((m = re.exec(text))) { chunks.push([last, m.index]); last = m.index + m[0].length; }
+  chunks.push([last, text.length]);
+  for (const [s, end] of chunks) {
+    const part = text.slice(s, end);
+    if (!part.trim()) continue;
+    const r = parseEntry(part, s);
+    if (r.e.amount == null && !r.e.merchant) continue;
+    entries.push(r.e); marks.push(...r.marks);
+  }
+  return { entries, marks };
+}
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const S = {
+  mode: "describe", width: "desktop",
+  text: "", entries: [], overrides: {}, listening: false, recSecs: 0,
+  form: { type: "expense", expr: "", currency: CUR, merchant: "", cat: null, date: TODAY, pay: DEFAULT_PAY, note: "", split: false, people: [], splitHow: "equal", paidBy: "me", newPerson: false, trip: "", link: "", filledFrom: null, prevFill: null,
+    sub: "", dateOther: false, spread: false, planKind: "spread", months: 6, perMonth: "", planStart: "2026-12",
+    repeat: false, repeatCount: 26 },
+  focusAfter: null,
+  padOpen: false, combo: { open: false, active: 0 }, moreOpen: false, saved: [],
+};
+
+/* =====================================================================
+   Describe it
+   ===================================================================== */
+function renderDescribe() {
+  const root = document.getElementById("describeView");
+  const { entries, marks } = parseAll(S.text);
+  S.entries = entries.map((e, i) => ({ ...e, ...(S.overrides[i] || {}) }));
+  root.innerHTML = `
+    <div class="composer">
+      <div class="hl-wrap">
+        <div class="hl-mirror" id="mirror" aria-hidden="true"></div>
+        <textarea id="desc" rows="2" aria-label="Describe a transaction" placeholder="${S.listening ? "Listening…" : "54.20 Kroger yesterday, 6.45 Starbucks @amex"}">${esc(S.text)}</textarea>
+      </div>
+      <div class="composer-tools">
+        ${S.listening
+          ? `<div class="rec"><div class="bars" id="bars">${"<span></span>".repeat(14)}</div><span class="money">0:${String(S.recSecs).padStart(2, "0")}</span></div>
+             <button class="btn sm outline" id="micBtn">${icon(I.stop, "s16")} Stop</button>`
+          : `<button class="btn ghost sm" id="micBtn" aria-label="Speak" aria-keyshortcuts="Alt+V" title="Speak">${icon(I.mic)}${k("V")}</button>
+             <button class="btn ghost sm" aria-label="Read a receipt" aria-keyshortcuts="Alt+B" title="Read a receipt">${icon(I.receipt)}${k("B")}</button>
+             <span class="faint xs" style="margin-left:auto;padding-right:4px">${entries.length ? `Read as you type · <kbd>↵</kbd> to add` : "Amount, place, when"}</span>`}
+      </div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--accent-15);box-shadow:inset 0 -2px 0 var(--accent)"></i>amount</span>
+      <span><i style="background:color-mix(in oklab,var(--c3) 30%,transparent)"></i>place</span>
+      <span><i style="background:color-mix(in oklab,var(--c4) 30%,transparent)"></i>when</span>
+      <span><i style="background:color-mix(in oklab,var(--c5) 30%,transparent)"></i>#category</span>
+      <span><i style="background:color-mix(in oklab,var(--c7) 30%,transparent)"></i>@card</span>
+    </div>
+    ${entries.length ? renderPreview() : renderSuggestions()}
+    ${S.saved.length ? `<div style="margin-top:20px"><p class="label">Added just now</p>${S.saved.map((s) => `<div class="row-sub" style="padding:6px 0;border-bottom:1px solid var(--border)">${esc(s)}</div>`).join("")}</div>` : ""}
+  `;
+  paintMirror(marks);
+  const ta = document.getElementById("desc");
+  autosize(ta);
+  ta.addEventListener("input", (ev) => {
+    S.text = ev.target.value; S.overrides = {};
+    const pos = ev.target.selectionStart;
+    renderDescribe();
+    const t = document.getElementById("desc"); t.focus(); t.setSelectionRange(pos, pos);
+  });
+  ta.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); saveDescribe(); } });
+  document.getElementById("micBtn").onclick = toggleMic;
+  root.querySelectorAll("[data-sugg]").forEach((b) => b.onclick = () => { S.text = b.dataset.sugg; renderDescribe(); const t = document.getElementById("desc"); t.focus(); t.setSelectionRange(S.text.length, S.text.length); });
+  root.querySelectorAll("[data-fix]").forEach((b) => b.onclick = (ev) => openFix(ev.currentTarget, Number(b.dataset.i), b.dataset.fix));
+  root.querySelectorAll("[data-drop]").forEach((b) => b.onclick = () => dropEntry(Number(b.dataset.drop)));
+  const ai = root.querySelector("#askAi"); if (ai) ai.onclick = () => fakeAi();
+  renderFoot();
+}
+function autosize(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; }
+function paintMirror(marks) {
+  const mirror = document.getElementById("mirror");
+  const sorted = [...marks].sort((a, b) => a.s - b.s);
+  let html = "", i = 0;
+  for (const mk of sorted) { if (mk.s < i) continue; html += esc(S.text.slice(i, mk.s)) + `<mark class="k-${mk.kind}">${esc(S.text.slice(mk.s, mk.e))}</mark>`; i = mk.e; }
+  mirror.innerHTML = html + esc(S.text.slice(i)) + "​";
+}
+function renderSuggestions() {
+  const freq = [...MERCHANTS].sort((a, b) => b.count - a.count).slice(0, 3);
+  return `
+    <div style="margin-top:20px">
+      <p class="label">Again <span>tap to fill, then change anything</span></p>
+      <div class="sugg">
+        ${freq.map((m) => `<button data-sugg="${esc(`${m.usual} ${m.name}`)}">
+            <span class="avatar" style="${avatarStyle(m.cat)}">${initials(m.name)}</span>
+            <span style="flex:1;min-width:0"><span class="t" style="display:block;font-weight:500">${esc(m.name)}</span><span class="xs muted">${catById(m.cat).name} · ${payById(m.pay).name} · ${m.count} times</span></span>
+            <span class="money">${fmt(m.usual)}</span></button>`).join("")}
+      </div>
+      <p class="label" style="margin-top:16px">Recent</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${RECENT_TEXT.map((t) => `<button class="chip" data-sugg="${esc(t)}">${icon(I.history, "s16")}${esc(t)}</button>`).join("")}</div>
+    </div>`;
+}
+function srcLabel(src) { return { memory: "from last time", default: "your default", word: "from your words", guess: "guessed", rest: "from your words" }[src] || ""; }
+function renderPreview() {
+  const gaps = S.entries.some((e) => !e.cat || e.amount == null);
+  return `
+    <div class="ledger" style="margin-top:20px">
+      <div class="ledger-head"><span>${S.entries.length > 1 ? `${S.entries.length} transactions` : "Will be added as"}</span><span class="money" style="color:var(--text)">${fmt(S.entries.reduce((a, e) => a + (e.amount || 0) * FX[e.currency] * (e.type === "expense" ? 1 : -1), 0))}</span></div>
+      ${S.entries.map((e, i) => {
+        const c = catById(e.cat), p = payById(e.pay);
+        const amt = e.amount == null ? "—" : (e.type === "expense" ? "" : "+") + fmt(e.amount, e.currency);
+        const fieldChip = (key, label, dot, src) => `<button class="chip fchip ${src === "memory" || src === "default" || src === "guess" ? "guess" : ""}" data-fix="${key}" data-i="${i}" title="${srcLabel(src)}">${dot ? `<span class="dot" style="background:var(${dot})"></span>` : ""}${esc(label)}</button>`;
+        let impact = "";
+        if (c && c.budget && e.type === "expense" && e.amount) {
+          const after = c.spent + e.amount * FX[e.currency];
+          const over = after > c.budget;
+          impact = `<div class="impact">${c.name} this month: <span class="money" style="color:var(--text)">${fmt(c.spent)}</span> → <span class="money" style="color:${over ? "var(--bad)" : "var(--text)"}">${fmt(after)}</span> of ${fmt(c.budget)}${over ? ` · ${fmt(after - c.budget)} over` : ""}
+            <div class="meter"><span class="add ${over ? "over" : ""}" style="width:${Math.min(100, (after / c.budget) * 100)}%"></span><span class="was" style="width:${Math.min(100, (c.spent / c.budget) * 100)}%"></span></div></div>`;
+        }
+        return `<div class="row">
+          <div class="row-main">
+            <span class="avatar" style="${avatarStyle(e.cat)}">${initials(e.merchant)}</span>
+            <div style="min-width:0;flex:1">
+              <div class="row-title">${esc(e.merchant || "No place yet")}${e.newMerchant ? ` <span class="xs faint" style="font-weight:400">new</span>` : ""}</div>
+              <div class="row-sub">${dayLabel(e.date)} · ${c ? c.name + (e.sub ? " › " + esc(e.sub) : "") : `<span style="color:var(--warn)">No category</span>`}${e.note ? ` · ${esc(e.note)}` : ""}</div>
+            </div>
+            <span class="money row-amt ${e.type !== "expense" ? "income" : ""}">${amt}</span>
+            <button class="btn ghost icon" style="width:32px;height:32px" aria-label="Remove" data-drop="${i}">${icon(I.x, "s16")}</button>
+          </div>
+          <div class="row-fields">
+            ${e.amount == null ? `<button class="chip fchip missing" data-fix="amount" data-i="${i}">Add amount</button>` : fieldChip("amount", fmt(e.amount, e.currency) + (e.currency !== CUR ? ` ≈ ${fmt(e.amount * FX[e.currency])}` : ""), null, e.src.amount)}
+            ${c ? fieldChip("cat", c.name, c.color, e.src.cat) : `<button class="chip fchip missing" data-fix="cat" data-i="${i}">Choose category</button>`}
+            ${c && SUBS[e.cat] ? (e.sub ? fieldChip("sub", e.sub, null, e.src.sub) : `<button class="chip fchip dashed" data-fix="sub" data-i="${i}">+ Subcategory</button>`) : ""}
+            ${fieldChip("date", dayLabel(e.date), null, e.src.date)}
+            ${fieldChip("pay", p.name + (p.last4 ? ` ··${p.last4}` : ""), p.color, e.src.pay)}
+            ${e.type !== "expense" ? fieldChip("type", e.type === "income" ? "Income" : "Refund", "--good", "typed") : ""}
+          </div>
+          ${impact}
+        </div>`;
+      }).join("")}
+      ${gaps ? `<div class="ai-note"><span style="flex:1">Something's missing. Pick it above, or let AI fill the gaps</span><button class="btn sm outline" id="askAi">Ask AI</button></div>`
+             : `<div class="ai-note"><span class="xs">Dashed = filled from history or defaults. Tap any field to change it</span></div>`}
+    </div>`;
+}
+function dropEntry(i) {
+  // remove that chunk from the text
+  const parts = S.text.split(/\n|;|,\s*(?:and\s+)?(?=[$€£₹]?\d)|\band\s+(?=[$€£₹]?\d)/).filter((p) => p.trim());
+  parts.splice(i, 1);
+  S.text = parts.map((p) => p.trim()).join(", "); S.overrides = {};
+  renderDescribe();
+}
+function fakeAi() {
+  const btn = document.getElementById("askAi"); btn.disabled = true; btn.textContent = "Reading…";
+  setTimeout(() => {
+    S.entries.forEach((e, i) => {
+      const o = S.overrides[i] || (S.overrides[i] = {});
+      if (!e.cat) { o.cat = e.type === "income" ? "sal" : "shop"; o.src = { ...e.src, cat: "guess" }; }
+      if (e.amount == null) { o.amount = 20; o.src = { ...(o.src || e.src), amount: "guess" }; }
+    });
+    rerenderKeepFocus();
+    toast("AI filled 1 field. Dashed ones are its guesses");
+  }, 700);
+}
+function rerenderKeepFocus() { S.mode === "describe" ? renderDescribe() : renderForm(); }
+
+/* Field fix popover */
+function openFix(anchor, i, key) {
+  closePop();
+  const e = S.entries[i];
+  const set = (patch) => { S.overrides[i] = { ...(S.overrides[i] || {}), ...patch, src: { ...e.src, ...Object.fromEntries(Object.keys(patch).map((k) => [k, "typed"])) } }; closePop(); renderDescribe(); };
+  let html = "";
+  if (key === "cat") {
+    const list = e.type === "income" ? INCOME_CATS : CATS;
+    html = `<input class="input" placeholder="Search categories" id="popSearch" /><div id="popList">${list.map((c) => `<button class="opt" data-v="${c.id}"><span class="dot" style="background:var(${c.color})"></span>${c.name}${c.budget ? `<span class="money xs faint" style="margin-left:auto">${fmt(c.budget - c.spent)} left</span>` : ""}</button>`).join("")}</div>`;
+  } else if (key === "sub") {
+    html = `<p class="xs faint" style="margin:2px 6px 6px">${catById(e.cat).name}</p>` + SUBS[e.cat].map((x) => `<button class="opt" data-v="${esc(x)}">${esc(x)}</button>`).join("") + `<button class="opt" data-v="">None</button>`;
+  } else if (key === "pay") {
+    html = PAYS.map((p) => `<button class="opt" data-v="${p.id}"><span class="dot" style="background:var(${p.color})"></span>${p.name}<span class="money xs faint" style="margin-left:auto">${p.last4 ? "··" + p.last4 : ""}</span></button>`).join("");
+  } else if (key === "date") {
+    html = [0, 1, 2, 3, 4, 5, 6].map((n) => `<button class="opt" data-v="${n}">${dayLabel(addDays(TODAY, -n))}</button>`).join("") + `<button class="opt" data-v="pick">${icon(I.cal, "s16")} Pick a date</button>`;
+  } else if (key === "amount") {
+    html = `<input class="input money" id="popAmt" inputmode="decimal" value="${e.amount ?? ""}" placeholder="0.00" style="text-align:right" /><p class="xs faint" style="margin:4px 4px 0">Math works: 12+8.50. Enter to apply</p>`;
+  } else if (key === "type") {
+    html = ["expense", "income", "refund"].map((t) => `<button class="opt" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("");
+  }
+  const pop = document.createElement("div");
+  pop.className = "pop"; pop.innerHTML = html;
+  document.getElementById("popHost").appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.min(r.left, innerWidth - 276) + "px";
+  pop.style.top = (r.bottom + 6 + pop.offsetHeight > innerHeight ? r.top - pop.offsetHeight - 6 : r.bottom + 6) + "px";
+  pop.querySelectorAll(".opt").forEach((b) => b.onclick = () => {
+    const v = b.dataset.v;
+    if (key === "cat") set({ cat: v, sub: "" });
+    if (key === "sub") set({ sub: v });
+    if (key === "pay") set({ pay: v });
+    if (key === "date") set({ date: v === "pick" ? addDays(TODAY, -10) : addDays(TODAY, -Number(v)) });
+    if (key === "type") set({ type: v, cat: null });
+  });
+  const s = pop.querySelector("#popSearch");
+  if (s) { s.focus(); s.oninput = () => pop.querySelectorAll("#popList .opt").forEach((o) => o.classList.toggle("hidden", !o.textContent.toLowerCase().includes(s.value.toLowerCase()))); }
+  const a = pop.querySelector("#popAmt");
+  if (a) { a.focus(); a.select(); a.onkeydown = (ev) => { if (ev.key === "Enter") { const v = evalExpr(a.value); if (v != null) set({ amount: v }); } }; }
+  setTimeout(() => document.addEventListener("mousedown", outside), 0);
+  function outside(ev) { if (!pop.contains(ev.target)) { closePop(); document.removeEventListener("mousedown", outside); } }
+}
+function closePop() { document.getElementById("popHost").innerHTML = ""; }
+
+/* Voice (simulated: words appear as you "speak", live level bars driven by fake mic input) */
+let recTimer, barTimer;
+function toggleMic() {
+  if (S.listening) { stopMic(); return; }
+  S.listening = true; S.recSecs = 0; renderDescribe();
+  const words = "eighteen fifty uber to the airport on friday".split(" ");
+  const said = ["18.50", "uber", "to", "the", "airport", "on", "friday"];
+  let k = 0;
+  recTimer = setInterval(() => {
+    S.recSecs++;
+    if (k < said.length) { S.text = (S.text ? S.text + " " : "") + said[k++]; }
+    renderDescribe();
+    if (k >= said.length && S.recSecs > said.length + 1) stopMic();
+  }, 600);
+  barTimer = setInterval(() => document.querySelectorAll("#bars span").forEach((b) => b.style.height = 3 + Math.random() * 13 + "px"), 90);
+}
+function stopMic() { clearInterval(recTimer); clearInterval(barTimer); S.listening = false; renderDescribe(); document.getElementById("desc").focus(); }
+
+function saveDescribe() {
+  const ok = S.entries.filter((e) => e.amount != null && e.cat);
+  if (!ok.length) { toast("Add an amount and category first"); return; }
+  S.saved = [...ok.map((e) => `${fmt(e.amount, e.currency)} · ${e.merchant} · ${catById(e.cat).name} · ${dayLabel(e.date)}`), ...S.saved].slice(0, 4);
+  S.text = ""; S.overrides = {};
+  renderDescribe();
+  document.getElementById("desc").focus();
+  toast(ok.length > 1 ? `${ok.length} transactions added` : "Added", true);
+}
+
+/* =====================================================================
+   Form
+   ===================================================================== */
+function evalExpr(s) {
+  const clean = String(s).replace(/,/g, ".").replace(/[×x]/g, "*").replace(/÷/g, "/").replace(/[^0-9+\-*/. ]/g, "");
+  if (!clean.trim()) return null;
+  try { const v = Function(`"use strict";return (${clean})`)(); return Number.isFinite(v) ? Math.round(v * 100) / 100 : null; } catch { return null; }
+}
+/* ---------- Keyboard shortcuts ----------
+   ⌥ + letter (Alt on Windows) works even while typing in a field. Hints show on desktop only.
+   Inside a group (categories, days, cards) arrow keys move, Enter/Space picks and moves to the next field. */
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const ALT = IS_MAC ? "⌥" : "Alt+";
+const MOD = IS_MAC ? "⌘" : "Ctrl+";
+const k = (key) => `<kbd class="k">${ALT}${key}</kbd>`;
+const ks = (key) => `aria-keyshortcuts="Alt+${key}"`;
+const lab = (text, key, hint = "") => `<p class="label"><span class="lt">${text}${hint ? ` <span>${hint}</span>` : ""}</span>${key ? k(key) : ""}</p>`;
+
+const SUBS = {
+  groc: ["Produce", "Dairy", "Meat", "Snacks", "Household"],
+  dine: ["Coffee", "Lunch", "Dinner", "Takeout", "Drinks"],
+  tran: ["Rideshare", "Fuel", "Parking", "Transit"],
+  shop: ["Clothes", "Electronics", "Home", "Gifts"],
+  bill: ["Rent", "Electric", "Internet", "Phone"],
+  ent: ["Streaming", "Movies", "Events", "Games"],
+  hlth: ["Pharmacy", "Doctor", "Gym"],
+  trav: ["Flights", "Hotels", "Local transport"],
+  side: ["Freelance", "Resale"],
+};
+const MERCHANT_SUB = { Starbucks: "Coffee", Chipotle: "Lunch", Uber: "Rideshare", Shell: "Fuel", Netflix: "Streaming", CVS: "Pharmacy", "Duke Energy": "Electric", Kroger: "Produce" };
+
+const CURRENCY_LIST = [
+  ["USD", "US dollar", "$"], ["EUR", "Euro", "€"], ["GBP", "British pound", "£"], ["INR", "Indian rupee", "₹"],
+  ["CAD", "Canadian dollar", "CA$"], ["AUD", "Australian dollar", "A$"], ["JPY", "Japanese yen", "¥"], ["CHF", "Swiss franc", "CHF"],
+  ["MXN", "Mexican peso", "MX$"], ["SGD", "Singapore dollar", "S$"], ["AED", "UAE dirham", "AED"], ["CNY", "Chinese yuan", "CN¥"],
+];
+const PEOPLE = [
+  { name: "Sam", n: 12 }, { name: "Alex", n: 7 }, { name: "Priya", n: 4 }, { name: "Jordan", n: 2 }, { name: "Mom", n: 2 }, { name: "Chris", n: 1 },
+];
+const TRIPS = [
+  { id: "chi", name: "Chicago", from: new Date(2026, 11, 6), to: new Date(2026, 11, 10) },
+  { id: "lis", name: "Lisbon", from: new Date(2026, 9, 3), to: new Date(2026, 9, 12) },
+  { id: "nyc", name: "New York", from: new Date(2027, 2, 14), to: new Date(2027, 2, 18) },
+];
+const tripRange = (t) => t.from.getMonth() === t.to.getMonth() ? `${MON[t.from.getMonth()]} ${t.from.getDate()}–${t.to.getDate()}` : `${MON[t.from.getMonth()]} ${t.from.getDate()} – ${MON[t.to.getMonth()]} ${t.to.getDate()}`;
+const tripFor = (d) => TRIPS.find((t) => d >= t.from && d <= addDays(t.to, 1));
+Object.assign(SYM, { AUD: "A$", JPY: "¥", CHF: "CHF ", MXN: "MX$", SGD: "S$", AED: "AED ", CNY: "CN¥" });
+Object.assign(FX, { AUD: 0.66, JPY: 0.0067, CHF: 1.13, MXN: 0.058, SGD: 0.75, AED: 0.27, CNY: 0.14 });
+
+function renderForm() {
+  const f = S.form;
+  const root = document.getElementById("formView");
+  // keep focus across re-renders
+  const act = document.activeElement;
+  const keepFk = act && root.contains(act) ? act.dataset.fk : null;
+  const keepSel = act && "selectionStart" in act ? [act.selectionStart, act.selectionEnd] : null;
+
+  const amount = evalExpr(f.expr);
+  const isMath = /[+\-*/x×÷]/.test(f.expr.replace(/^-/, ""));
+  const cats = f.type === "income" ? INCOME_CATS : CATS;
+  const c = catById(f.cat);
+  const subs = (f.cat && SUBS[f.cat]) || [];
+  const matches = MERCHANTS.filter((m) => !f.merchant || m.name.toLowerCase().includes(f.merchant.toLowerCase())).sort((a, b) => b.count - a.count).slice(0, 6);
+  const exact = MERCHANTS.find((m) => m.name.toLowerCase() === f.merchant.trim().toLowerCase());
+  const days = Array.from({ length: 5 }, (_, n) => addDays(TODAY, -n)); // today + 4 days before
+  const otherDate = !days.some((d) => sameDay(d, f.date));
+  const foreign = f.currency !== CUR;
+  const base = amount != null ? amount * FX[f.currency] : null;
+  const sp = splitShares(amount, f);
+  const tab = (on) => `tabindex="${on ? 0 : -1}"`;
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  root.innerHTML = `
+    <div class="stack">
+      <div class="seg" id="typeSeg" role="radiogroup" aria-label="Type">${[["expense", "E"], ["income", "I"], ["refund", "R"]].map(([t, key]) => `<button data-v="${t}" data-fk="type:${t}" aria-pressed="${f.type === t}" ${ks(key)}>${t[0].toUpperCase() + t.slice(1)} ${k(key)}</button>`).join("")}</div>
+
+      <div class="amount-hero">
+        <div class="amount-line">
+          <button class="cur-btn" id="curBtn" data-fk="cur" aria-label="Currency" aria-haspopup="listbox" ${ks("U")}>${f.currency} ${icon(I.chev, "s16")}</button>
+          <input class="amount-input" id="amt" data-fk="amt" aria-label="Amount" ${ks("A")} inputmode="${S.width === "phone" ? "none" : "decimal"}" placeholder="0.00" value="${esc(f.expr)}" autocomplete="off" />
+        </div>
+        <div class="amount-sub">
+          <span>${isMath && amount != null ? `= <span class="money">${fmt(amount, f.currency)}</span>` : foreign && base != null ? `≈ <span class="money">${fmt(base)}</span> at ${FX[f.currency]}` : "Math works: 24.99+3.50"}</span>
+          <span class="k-row">${k("U")} currency ${k("A")} amount <kbd class="k">↵</kbd> next</span>
+          ${S.width === "phone" ? "" : `<button class="btn ghost sm" id="padToggle" style="height:26px;padding:0 6px" aria-pressed="${S.padOpen}">${icon(I.keypad, "s16")}</button>`}
+        </div>
+        ${S.padOpen || S.width === "phone" ? renderPad() : ""}
+      </div>
+
+      <div>
+        ${lab("Where", "W")}
+        <div class="combo">
+          <span class="avatar" style="${avatarStyle(exact?.cat || f.cat)}">${initials(f.merchant)}</span>
+          <input class="input" id="merch" data-fk="merch" placeholder="Search or add a place" value="${esc(f.merchant)}" autocomplete="off" role="combobox" aria-expanded="${S.combo.open}" ${ks("W")} />
+          ${S.combo.open && (matches.length || f.merchant) ? `<div class="combo-list" role="listbox">
+            ${matches.map((m, i) => `<button class="opt" tabindex="-1" data-m="${esc(m.name)}" data-active="${i === S.combo.active}"><span class="avatar" style="${avatarStyle(m.cat)}">${initials(m.name)}</span>
+              <span style="flex:1;min-width:0"><span style="display:block">${esc(m.name)}</span><span class="xs muted">${catById(m.cat).name}${MERCHANT_SUB[m.name] ? " › " + MERCHANT_SUB[m.name] : ""} · ${payById(m.pay).name}</span></span>
+              <span class="money xs muted">usually ${fmt(m.usual)}</span></button>`).join("")}
+            ${f.merchant && !exact ? `<button class="opt" tabindex="-1" data-m="${esc(f.merchant)}" data-new="1" data-active="${matches.length === 0}"><span class="avatar">+</span>Add “${esc(f.merchant)}” as a new place</button>` : ""}
+            <p class="xs faint k-row" style="margin:4px 8px 2px"><kbd class="k">↑↓</kbd> move <kbd class="k">↵</kbd> pick <kbd class="k">Esc</kbd> close</p>
+          </div>` : ""}
+        </div>
+        ${f.filledFrom ? `<div class="filled">Filled category and card from your last ${esc(f.filledFrom)} visit<button id="undoFill">Undo</button></div>` : ""}
+        ${!f.merchant && !S.combo.open ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${[...MERCHANTS].sort((a, b) => b.count - a.count).slice(0, 4).map((m) => `<button class="chip" tabindex="-1" data-quick="${esc(m.name)}"><span class="avatar" style="width:20px;height:20px;font-size:10px;${avatarStyle(m.cat)}">${initials(m.name)}</span>${esc(m.name)}</button>`).join("")}</div>` : ""}
+      </div>
+
+      <div>
+        ${lab("Category", "C", "recent first · bar shows budget used")}
+        <div class="cat-grid" id="cats" data-roving="grid" role="radiogroup" aria-label="Category">
+          ${cats.map((x, i) => {
+            const after = x.budget ? x.spent + (x.id === f.cat && f.type === "expense" ? base || 0 : 0) : 0;
+            const pct = x.budget ? Math.min(100, (after / x.budget) * 100) : 0;
+            const over = x.budget && after > x.budget;
+            return `<button class="cat" data-c="${x.id}" data-fk="cat:${x.id}" aria-pressed="${f.cat === x.id}" ${tab(f.cat ? f.cat === x.id : i === 0)}>
+              <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:var(${x.color})"></span>${x.name}</span>
+              ${x.budget ? `<span class="bar"><span style="width:${pct}%;background:${over ? "var(--bad)" : `var(${x.color})`}"></span></span><small class="money" style="text-align:left">${over ? `${fmt(after - x.budget)} over` : `${fmt(x.budget - after)} left`}</small>` : `<small>No budget</small>`}
+            </button>`;
+          }).join("")}
+        </div>
+        ${subs.length ? `
+          <div style="margin-top:12px">
+            ${lab(`${c.name} › subcategory`, "S", "optional")}
+            <div class="subs" id="subs" data-roving="row" role="radiogroup" aria-label="Subcategory">
+              ${subs.map((s, i) => `<button class="chip" data-s="${esc(s)}" data-fk="sub:${esc(s)}" aria-pressed="${f.sub === s}" ${tab(f.sub ? f.sub === s : i === 0)}>${esc(s)}</button>`).join("")}
+            </div>
+          </div>` : ""}
+      </div>
+
+      <div>
+        ${lab("When", "T", dayLabel(f.date))}
+        <div class="days" id="days" data-roving="row" role="radiogroup" aria-label="Date">
+          ${days.map((d, n) => `<button class="day" data-d="${n}" data-fk="day:${n}" aria-pressed="${sameDay(d, f.date) && !f.dateOther}" ${tab(sameDay(d, f.date) && !f.dateOther)}><small>${n === 0 ? "Today" : n === 1 ? "Yest" : DOW[d.getDay()]}</small><b>${d.getDate()}</b></button>`).join("")}
+          <button class="day other" data-d="other" data-fk="day:other" aria-pressed="${otherDate || f.dateOther}" ${tab(otherDate || f.dateOther)}>${otherDate ? `<small>${DOW[f.date.getDay()]}</small><b>${f.date.getDate()} ${MON[f.date.getMonth()]}</b>` : `<small>Other</small>${icon(I.cal, "s16")}`}</button>
+        </div>
+        ${f.dateOther || otherDate ? `<input class="input" type="date" id="dateInput" data-fk="dateInput" value="${iso(f.date)}" max="${iso(TODAY)}" style="margin-top:8px" aria-label="Pick a date" />` : ""}
+      </div>
+
+      <div>
+        ${lab("Paid with", "P")}
+        <div class="cards" id="pays" data-roving="row" role="radiogroup" aria-label="Paid with">
+          ${PAYS.map((p) => `<button class="pcard" data-p="${p.id}" data-fk="pay:${p.id}" aria-pressed="${f.pay === p.id}" ${tab(f.pay === p.id)}><span class="stripe" style="background:var(${p.color})"></span><span><span class="nm" style="display:block">${p.name}</span><span class="l4">${p.last4 ? "•• " + p.last4 : "&nbsp;"}</span></span></button>`).join("")}
+        </div>
+      </div>
+
+      ${f.type === "expense" ? renderSpread(base) : f.type === "income" ? renderRepeat(base) : ""}
+
+      <div>
+        <button class="fold" id="moreToggle" data-fk="more" aria-expanded="${S.moreOpen}" ${ks("N")}><span>${f.type === "expense" ? "Split, note, trip, link" : "Note, trip, link"}</span><span style="display:flex;gap:8px;align-items:center">${k("N")}${icon(I.chev, "s16")}</span></button>
+        ${S.moreOpen ? `<div class="stack" style="margin-top:12px">
+          ${f.type === "expense" ? renderSplit(amount, sp) : ""}
+          <input class="input" placeholder="Note" value="${esc(f.note)}" id="note" data-fk="note" />
+          ${renderTrip()}
+          <input class="input" placeholder="Link to order or receipt" id="link" data-fk="link" value="${esc(f.link)}" />
+        </div>` : ""}
+      </div>
+
+      ${renderFormPreview(amount, c)}
+    </div>`;
+
+  /* ---- wiring ---- */
+  const $ = (sel) => root.querySelector(sel);
+  const $$ = (sel) => root.querySelectorAll(sel);
+  const go = (next) => { S.focusAfter = next; renderForm(); };
+
+  $$("#typeSeg button").forEach((b) => b.onclick = () => setType(b.dataset.v));
+  const amt = $("#amt");
+  amt.oninput = () => { f.expr = amt.value; renderForm(); };
+  amt.onkeydown = (ev) => {
+    if (ev.key !== "Enter" || ev.metaKey || ev.ctrlKey) return;
+    ev.preventDefault();
+    const v = evalExpr(f.expr); if (v != null && isMath) f.expr = String(v);
+    go("merch");
+  };
+  $("#curBtn").onclick = openCurrencyWheel;
+  const pt = $("#padToggle"); if (pt) pt.onclick = () => { S.padOpen = !S.padOpen; renderForm(); };
+  $$(".pad button").forEach((b) => b.onclick = () => padPress(b.dataset.k));
+
+  const merch = $("#merch");
+  merch.onfocus = () => { if (!S.combo.open) { S.combo.open = true; S.combo.active = 0; renderForm(); } };
+  merch.oninput = () => { f.merchant = merch.value; f.filledFrom = null; S.combo.open = true; S.combo.active = 0; renderForm(); };
+  merch.onkeydown = (ev) => {
+    const opts = [...root.querySelectorAll(".combo-list .opt")];
+    if (ev.key === "ArrowDown") { ev.preventDefault(); S.combo.active = Math.min(opts.length - 1, S.combo.active + 1); renderForm(); }
+    if (ev.key === "ArrowUp") { ev.preventDefault(); S.combo.active = Math.max(0, S.combo.active - 1); renderForm(); }
+    if (ev.key === "Enter" && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); const o = opts[S.combo.active]; if (o) pickMerchant(o.dataset.m); else go("cats"); }
+    if (ev.key === "Escape") { ev.stopPropagation(); S.combo.open = false; renderForm(); }
+    if (ev.key === "Tab") { S.combo.open = false; }
+  };
+  merch.onblur = () => setTimeout(() => { if (S.combo.open && document.activeElement?.id !== "merch") { S.combo.open = false; renderForm(); } }, 150);
+  $$(".combo-list .opt").forEach((o) => o.onmousedown = (ev) => { ev.preventDefault(); pickMerchant(o.dataset.m); });
+  $$("[data-quick]").forEach((b) => b.onclick = () => pickMerchant(b.dataset.quick));
+  const uf = $("#undoFill"); if (uf) uf.onclick = () => { Object.assign(f, f.prevFill, { filledFrom: null }); renderForm(); };
+
+  $$("[data-c]").forEach((b) => b.onclick = () => {
+    const same = f.cat === b.dataset.c;
+    f.cat = same ? null : b.dataset.c; f.sub = "";
+    go(!same && SUBS[f.cat] ? "subs" : "days");
+  });
+  $$("[data-s]").forEach((b) => b.onclick = () => { f.sub = f.sub === b.dataset.s ? "" : b.dataset.s; go("days"); });
+  $$("[data-d]").forEach((b) => b.onclick = () => {
+    if (b.dataset.d === "other") { f.dateOther = true; go("dateInput"); return; }
+    f.dateOther = false; f.date = addDays(TODAY, -Number(b.dataset.d)); go("pays");
+  });
+  const di = $("#dateInput"); if (di) di.onchange = () => { if (di.value) { const [y, m, d] = di.value.split("-").map(Number); f.date = new Date(y, m - 1, d); renderForm(); } };
+  $$("[data-p]").forEach((b) => b.onclick = () => { f.pay = b.dataset.p; go(f.type === "refund" ? "save" : "plan"); });
+  $("#moreToggle").onclick = () => { S.moreOpen = !S.moreOpen; go(S.moreOpen ? "note" : null); };
+  const nt = $("#note"); if (nt) nt.oninput = () => { f.note = nt.value; };
+  const lk = $("#link"); if (lk) lk.oninput = () => { f.link = lk.value; };
+  wireSplit(root);
+  wireTrip(root);
+
+  // spread / repeat
+  const on = (id, ev, fn) => { const el = root.querySelector("#" + id); if (el) el[ev] = fn; };
+  on("spreadOn", "onchange", (e) => { f.spread = e.target.checked; renderForm(); });
+  $$("#planKind button").forEach((b) => b.onclick = () => { f.planKind = b.dataset.v; renderForm(); });
+  $$("[data-months]").forEach((b) => b.onclick = () => { f.months = Number(b.dataset.months); f.perMonth = ""; renderForm(); });
+  on("months", "onchange", (e) => { f.months = Math.max(1, Math.min(360, Number(e.target.value) || 1)); f.perMonth = ""; renderForm(); });
+  on("perMonth", "onchange", (e) => {
+    f.perMonth = e.target.value;
+    const per = Number(e.target.value), total = evalExpr(f.expr) * FX[f.currency];
+    if (per > 0 && total > 0) f.months = Math.ceil(total / per);
+    renderForm();
+  });
+  on("planStart", "onchange", (e) => { f.planStart = e.target.value; renderForm(); });
+  on("repeatOn", "onchange", (e) => { f.repeat = e.target.checked; renderForm(); });
+  on("repeatCount", "onchange", (e) => { f.repeatCount = Math.max(2, Math.min(52, Number(e.target.value) || 2)); renderForm(); });
+  $$("[data-count]").forEach((b) => b.onclick = () => { f.repeatCount = Number(b.dataset.count); renderForm(); });
+
+  renderFoot();
+
+  // restore / move focus
+  const next = S.focusAfter; S.focusAfter = null;
+  if (next) focusField(next);
+  else if (keepFk) {
+    const el = root.querySelector(`[data-fk="${CSS.escape(keepFk)}"]`);
+    if (el) { el.focus(); if (keepSel && "setSelectionRange" in el) try { el.setSelectionRange(...keepSel); } catch {} }
+  }
+}
+
+/* Focus a field or the selected item of a group (roving tabindex) */
+function focusField(id) {
+  if (id === "save") return document.getElementById("saveF")?.focus();
+  if (id === "plan") return (document.getElementById("spreadOn") || document.getElementById("repeatOn") || document.getElementById("saveF"))?.focus();
+  const el = document.getElementById(id) || document.querySelector(`#formView [data-fk="${CSS.escape(id)}"]`);
+  if (!el) return;
+  const target = el.dataset.roving ? el.querySelector('[tabindex="0"]') || el.querySelector("button") : el;
+  target?.focus();
+  if (target && "setSelectionRange" in target && target.type !== "date") try { target.setSelectionRange(target.value.length, target.value.length); } catch {}
+}
+function setType(t) { const f = S.form; if (f.type !== t) { f.type = t; f.cat = null; f.sub = ""; } S.focusAfter = "amt"; renderForm(); }
+
+/* Arrow keys inside groups */
+document.addEventListener("keydown", (ev) => {
+  const group = ev.target.closest?.("[data-roving]");
+  if (!group || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(ev.key)) return;
+  const items = [...group.querySelectorAll(":scope > button")];
+  const i = items.indexOf(ev.target);
+  if (i < 0) return;
+  const cols = group.dataset.roving === "grid" ? getComputedStyle(group).gridTemplateColumns.split(" ").length : items.length;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[ev.key];
+  if (group.dataset.roving === "row" && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) return;
+  ev.preventDefault();
+  const n = ev.key === "Home" ? 0 : ev.key === "End" ? items.length - 1 : Math.max(0, Math.min(items.length - 1, i + step));
+  items.forEach((b, j) => b.tabIndex = j === n ? 0 : -1);
+  items[n].focus();
+  items[n].scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+
+function pickMerchant(name) {
+  const f = S.form;
+  const m = MERCHANTS.find((x) => x.name === name);
+  f.prevFill = { cat: f.cat, sub: f.sub, pay: f.pay, merchant: f.merchant };
+  f.merchant = name; S.combo.open = false;
+  if (m && f.type === "expense") { f.cat = m.cat; f.sub = MERCHANT_SUB[m.name] || ""; f.pay = m.pay; f.filledFrom = name; if (!f.expr) f.expr = String(m.usual); }
+  S.focusAfter = f.cat ? (SUBS[f.cat] && !f.sub ? "subs" : "days") : "cats";
+  renderForm();
+}
+
+/* Wheel picker: scroll-snap list, centre row is the pick. Used for currency, people, paid by and trip.
+   items: [{ key, main, sub?, right?, money? }] */
+function openWheel({ anchorId, items, value, label, onPick, onLive, codeCol = false }) {
+  closePop();
+  const anchor = document.getElementById(anchorId);
+  if (!anchor) return;
+  const H = 36, len = items.length;
+  const pop = document.createElement("div");
+  pop.className = "pop wheel-pop";
+  pop.innerHTML = `
+    <div class="wheel" id="wheel" tabindex="0" role="listbox" aria-label="${esc(label)}">
+      <div class="wheel-band" aria-hidden="true"></div>
+      <div class="wheel-pad"></div>
+      ${items.map((it, i) => `<div class="wheel-item" role="option" data-i="${i}"><b class="${codeCol ? "code" : ""}">${esc(it.main)}</b><span class="nm">${esc(it.sub || "")}</span><span class="xs muted ${it.money ? "money" : ""}">${esc(it.right || "")}</span></div>`).join("")}
+      <div class="wheel-pad"></div>
+    </div>
+    <p class="xs faint k-row" style="margin:8px 4px 0"><kbd class="k">↑↓</kbd> or scroll · type a letter · <kbd class="k">↵</kbd> pick</p>`;
+  document.getElementById("popHost").appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 276)) + "px";
+  pop.style.top = (r.bottom + 6 + pop.offsetHeight > innerHeight ? Math.max(8, r.top - pop.offsetHeight - 6) : r.bottom + 6) + "px";
+
+  const wheel = pop.querySelector("#wheel");
+  const els = [...pop.querySelectorAll(".wheel-item")];
+  let idx = Math.max(0, items.findIndex((x) => x.key === value));
+  const paint = () => {
+    els.forEach((it, i) => { const d = Math.abs(i - idx); it.style.opacity = d === 0 ? 1 : d === 1 ? 0.55 : 0.25; it.setAttribute("aria-selected", d === 0); });
+    onLive?.(items[idx]);
+  };
+  const goTo = (n, smooth = true) => { idx = Math.max(0, Math.min(len - 1, n)); wheel.scrollTo({ top: idx * H, behavior: smooth ? "smooth" : "auto" }); paint(); };
+  goTo(idx, false);
+  wheel.addEventListener("scroll", () => { const n = Math.max(0, Math.min(len - 1, Math.round(wheel.scrollTop / H))); if (n !== idx) { idx = n; paint(); } });
+  const done = () => { document.removeEventListener("mousedown", outside); closePop(); };
+  const commit = () => { done(); onPick(items[idx].key); };
+  const cancel = () => { done(); renderForm(); document.getElementById(anchorId)?.focus(); };
+  els.forEach((it, i) => it.onclick = () => (i === idx ? commit() : goTo(i)));
+  wheel.onkeydown = (ev) => {
+    if (ev.key === "ArrowDown") { ev.preventDefault(); goTo(idx + 1); }
+    else if (ev.key === "ArrowUp") { ev.preventDefault(); goTo(idx - 1); }
+    else if (ev.key === "Home" || ev.key === "End") { ev.preventDefault(); goTo(ev.key === "Home" ? 0 : len - 1); }
+    else if (ev.key === "Enter" || ev.key === " " || ev.key === "Tab") { ev.preventDefault(); commit(); }
+    else if (ev.key === "Escape") { ev.stopPropagation(); cancel(); }
+    else if (/^[a-z]$/i.test(ev.key) && !ev.altKey && !ev.metaKey && !ev.ctrlKey) {
+      const L = ev.key.toUpperCase();
+      const order = [...items.keys()].map((j) => (idx + 1 + j) % len);
+      const hit = order.find((j) => items[j].main.toUpperCase().startsWith(L) || (items[j].sub || "").toUpperCase().startsWith(L));
+      if (hit != null) goTo(hit);
+    }
+  };
+  wheel.focus();
+  setTimeout(() => document.addEventListener("mousedown", outside), 0);
+  function outside(ev) { if (!pop.contains(ev.target)) commit(); }
+}
+
+function openCurrencyWheel() {
+  const f = S.form;
+  openWheel({
+    anchorId: "curBtn", label: "Currency", codeCol: true, value: f.currency,
+    items: CURRENCY_LIST.map(([code, name, sym]) => ({ key: code, main: code, sub: name, right: sym, money: true })),
+    onLive: (it) => { const b = document.getElementById("curBtn"); if (b) b.firstChild.textContent = it.key + " "; },
+    onPick: (key) => { f.currency = key; S.focusAfter = "amt"; renderForm(); },
+  });
+}
+
+/* ---------- Split ----------
+   Your share = total minus everyone else's. Equal: remainder cents go to you.
+   Amounts / %: you type the others, yours is what's left, so it always adds up unless others exceed the total. */
+function splitShares(amount, f) {
+  if (!f.split || !f.people.length || !(amount > 0)) return null;
+  const cents = Math.round(amount * 100), n = f.people.length + 1;
+  const others = f.splitHow === "equal" ? f.people.map(() => Math.floor(cents / n))
+    : f.splitHow === "amount" ? f.people.map((p) => Math.round((Number(p.val) || 0) * 100))
+    : f.people.map((p) => Math.round((cents * (Number(p.val) || 0)) / 100));
+  const me = cents - others.reduce((a, b) => a + b, 0);
+  const myPct = 100 - f.people.reduce((a, p) => a + (Number(p.val) || 0), 0);
+  return { me: me / 100, others: others.map((c) => c / 100), over: me < 0, myPct };
+}
+function renderSplit(amount, sp) {
+  const f = S.form;
+  const cur = f.currency;
+  const payer = f.paidBy === "me" ? "you" : f.paidBy;
+  const av = (t) => `<span class="avatar" style="width:28px;height:28px;font-size:12px">${esc(t)}</span>`;
+  const money = (v) => `<span class="money">${v != null ? fmt(v, cur) : "—"}</span>`;
+  const meRight = !sp ? money(null)
+    : f.splitHow === "percent" ? `<span class="pct"><span class="xs faint">${Math.round(sp.myPct * 100) / 100}%</span> ${money(sp.me)}</span>`
+    : money(sp.me);
+  const personRight = (p, i) => f.splitHow === "equal" ? money(sp ? sp.others[i] : null)
+    : f.splitHow === "amount" ? `<input class="input money amt-in" data-pi="${i}" data-fk="sv:${i}" inputmode="decimal" placeholder="0.00" value="${esc(p.val)}" aria-label="${esc(p.name)}'s share" />`
+    : `<span class="pct"><input class="input money amt-in" data-pi="${i}" data-fk="sv:${i}" inputmode="decimal" placeholder="0" value="${esc(p.val)}" aria-label="${esc(p.name)}'s percent" /><span class="xs faint">%</span></span>`;
+  const owesLine = (name) => f.paidBy === "me" ? "owes you" : f.paidBy === name ? "paid" : `owes ${esc(f.paidBy)}`;
+  const owedToMe = sp ? sp.others.reduce((a, b) => a + b, 0) : 0;
+
+  return `<div class="sub-card" style="margin-top:0">
+    <label class="toggle-row">
+      <span style="display:flex;gap:10px;align-items:flex-start">${icon(I.split, "s16")}<span><span style="display:block;font-weight:500">Split with someone</span><span class="sm muted">Only your share counts toward your spending</span></span></span>
+      <input type="checkbox" id="splitOn" data-fk="split" ${f.split ? "checked" : ""} />
+    </label>
+    ${f.split ? `
+      <div class="split-ctl">
+        <div class="seg sm" id="splitHow" role="group" aria-label="How to split">
+          ${[["equal", "Equally"], ["amount", "Amounts"], ["percent", "%"]].map(([v, t]) => `<button data-v="${v}" data-fk="how:${v}" aria-pressed="${f.splitHow === v}">${t}</button>`).join("")}
+        </div>
+        <button class="chip pick-btn" id="paidByBtn" data-fk="paidBy" aria-haspopup="listbox">Paid by <b style="font-weight:500">${f.paidBy === "me" ? "you" : esc(f.paidBy)}</b>${icon(I.chev, "s16")}</button>
+      </div>
+      <div class="split-list">
+        <div class="split-row">${av("Me")}<span class="who"><b>You</b><span class="xs faint">${f.paidBy === "me" ? `paid ${amount > 0 ? fmt(amount, cur) : ""}` : `you owe ${esc(f.paidBy)}`}${f.splitHow !== "equal" ? " · what's left" : ""}</span></span>${meRight}</div>
+        ${f.people.map((p, i) => `<div class="split-row">${av(initials(p.name))}<span class="who"><b>${esc(p.name)}</b><span class="xs faint">${owesLine(p.name)}${f.splitHow === "percent" && sp ? " · " + fmt(sp.others[i], cur) : ""}</span></span>${personRight(p, i)}<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name)}">${icon(I.x, "s16")}</button></div>`).join("")}
+        ${f.newPerson ? `<div class="split-row">${av("+")}<input class="input" id="newPerson" data-fk="newPerson" placeholder="Name, then Enter" style="flex:1;height:34px" /></div>` : ""}
+      </div>
+      <button class="chip dashed" style="margin-top:10px" id="addPerson" data-fk="addPerson" aria-haspopup="listbox">+ Add person</button>
+      ${!f.people.length ? `<p class="sm muted split-sum">Add who you split it with</p>`
+        : !sp ? `<p class="sm muted split-sum">Enter an amount to see the shares</p>`
+        : sp.over ? `<p class="sm split-sum" style="color:var(--bad)">Shares add up to more than ${fmt(amount, cur)}. Lower someone's share</p>`
+        : f.paidBy === "me" ? `<p class="sm muted split-sum">You get back <span class="money" style="color:var(--text)">${fmt(owedToMe, cur)}</span> · <span class="money" style="color:var(--text)">${fmt(sp.me, cur)}</span> counts as your spending</p>`
+        : `<p class="sm muted split-sum">You owe ${esc(f.paidBy)} <span class="money" style="color:var(--text)">${fmt(sp.me, cur)}</span>, and that's what counts as your spending. Paid with is skipped</p>`}
+    ` : ""}
+  </div>`;
+}
+function wireSplit(root) {
+  const f = S.form;
+  const $ = (sel) => root.querySelector(sel);
+  const so = $("#splitOn");
+  if (!so) return;
+  so.onchange = () => {
+    f.split = so.checked;
+    renderForm();
+    if (f.split && !f.people.length) openPeopleWheel();
+  };
+  if (!f.split) return;
+  root.querySelectorAll("#splitHow button").forEach((b) => b.onclick = () => {
+    const how = b.dataset.v;
+    if (how === f.splitHow) return;
+    // start the new mode from an even split so nothing is blank
+    const amount = evalExpr(f.expr), n = f.people.length + 1;
+    f.people.forEach((p) => p.val = how === "amount" && amount > 0 ? (Math.floor((amount * 100) / n) / 100).toFixed(2) : how === "percent" ? String(Math.round((100 / n) * 100) / 100) : "");
+    f.splitHow = how;
+    S.focusAfter = how === "equal" ? "how:equal" : "sv:0";
+    renderForm();
+  });
+  root.querySelectorAll("[data-pi]").forEach((inp) => {
+    inp.oninput = () => { f.people[Number(inp.dataset.pi)].val = inp.value.replace(/[^0-9.]/g, ""); renderForm(); };
+    inp.onkeydown = (ev) => {
+      if (ev.key !== "Enter" || ev.metaKey || ev.ctrlKey) return;
+      ev.preventDefault();
+      const i = Number(inp.dataset.pi);
+      S.focusAfter = i + 1 < f.people.length ? "sv:" + (i + 1) : "addPerson"; renderForm();
+    };
+  });
+  root.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => {
+    f.people.splice(Number(b.dataset.rm), 1);
+    if (f.paidBy !== "me" && !f.people.some((p) => p.name === f.paidBy)) f.paidBy = "me";
+    S.focusAfter = "addPerson"; renderForm();
+  });
+  $("#addPerson").onclick = openPeopleWheel;
+  $("#paidByBtn").onclick = () => openWheel({
+    anchorId: "paidByBtn", label: "Paid by", value: f.paidBy,
+    items: [{ key: "me", main: "You" }, ...f.people.map((p) => ({ key: p.name, main: p.name }))],
+    onPick: (key) => { f.paidBy = key; S.focusAfter = "paidBy"; renderForm(); },
+  });
+  const np = $("#newPerson");
+  if (np) np.onkeydown = (ev) => {
+    if (ev.key === "Escape") { ev.stopPropagation(); f.newPerson = false; S.focusAfter = "addPerson"; renderForm(); }
+    if (ev.key !== "Enter" || ev.metaKey || ev.ctrlKey) return;
+    ev.preventDefault();
+    const name = np.value.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    if (!f.people.some((p) => p.name.toLowerCase() === name.toLowerCase())) f.people.push({ name, val: "" });
+    if (!PEOPLE.some((p) => p.name.toLowerCase() === name.toLowerCase())) PEOPLE.push({ name, n: 0 });
+    f.newPerson = false; S.focusAfter = "addPerson"; renderForm();
+  };
+}
+function openPeopleWheel() {
+  const f = S.form;
+  const left = PEOPLE.filter((p) => !f.people.some((x) => x.name === p.name)).sort((a, b) => b.n - a.n);
+  openWheel({
+    anchorId: "addPerson", label: "Add person",
+    value: left[0]?.name ?? "__new",
+    items: [...left.map((p) => ({ key: p.name, main: p.name, right: p.n ? `split ${p.n}×` : "" })), { key: "__new", main: "New person", sub: "type a name" }],
+    onPick: (key) => {
+      if (key === "__new") { f.newPerson = true; S.focusAfter = "newPerson"; }
+      else { f.people.push({ name: key, val: "" }); S.focusAfter = "addPerson"; }
+      renderForm();
+    },
+  });
+}
+
+/* ---------- Trip ---------- */
+function renderTrip() {
+  const f = S.form;
+  const t = TRIPS.find((x) => x.id === f.trip);
+  const cover = !f.trip && tripFor(f.date);
+  return `<div>
+    <button class="input pick-btn" id="tripBtn" data-fk="trip" aria-haspopup="listbox" aria-label="Trip">
+      <span class="grow" style="${t ? "" : "color:var(--faint)"}">${t ? esc(t.name) : "Not part of a trip"}</span>${t ? `<span class="xs faint">${tripRange(t)}</span>` : ""}${icon(I.chev, "s16")}
+    </button>
+    ${cover ? `<button class="chip dashed" style="margin-top:8px" id="tripSuggest" data-fk="tripSuggest">Add to ${esc(cover.name)}, ${tripRange(cover)}</button>` : ""}
+  </div>`;
+}
+function wireTrip(root) {
+  const f = S.form;
+  const tb = root.querySelector("#tripBtn");
+  if (!tb) return;
+  tb.onclick = () => openWheel({
+    anchorId: "tripBtn", label: "Trip", value: f.trip || tripFor(f.date)?.id || "",
+    items: [{ key: "", main: "Not part of a trip" }, ...TRIPS.map((t) => ({ key: t.id, main: t.name, right: tripRange(t) }))],
+    onPick: (key) => { f.trip = key; S.focusAfter = "trip"; renderForm(); },
+  });
+  const ts = root.querySelector("#tripSuggest");
+  if (ts) ts.onclick = () => { f.trip = tripFor(f.date).id; S.focusAfter = "trip"; renderForm(); };
+}
+
+/* Spread / EMI: same model as the app (buildSchedule): total split into monthly amounts, last one absorbs rounding */
+function schedule(total, months, start, per) {
+  if (!(total > 0) || !(months >= 1)) return [];
+  const [y, m] = start.split("-").map(Number);
+  const each = per > 0 ? per : Math.floor((total / months) * 100) / 100;
+  const out = [];
+  let left = Math.round(total * 100) / 100;
+  for (let i = 0; i < months && left > 0.004; i++) {
+    const amt = i === months - 1 ? left : Math.min(each, left);
+    out.push({ d: new Date(y, m - 1 + i, 1), amt: Math.round(amt * 100) / 100 });
+    left = Math.round((left - amt) * 100) / 100;
+  }
+  return out;
+}
+const monthLabel = (d) => `${MON[d.getMonth()]}${d.getMonth() === 0 || d.getFullYear() !== 2026 ? " ’" + String(d.getFullYear()).slice(2) : ""}`;
+function renderSpread(base) {
+  const f = S.form;
+  const sch = f.spread ? schedule(base, f.months, f.planStart, Number(f.perMonth) || 0) : [];
+  const max = Math.max(...sch.map((s) => s.amt), 1);
+  const c = catById(f.cat);
+  return `<div class="sub-card">
+      <label class="toggle-row">
+        <span><span style="display:block;font-weight:500">Spread this cost over months</span><span class="sm muted">Split into monthly amounts so a big purchase doesn't spike one month</span></span>
+        <span style="display:flex;gap:10px;align-items:center">${k("M")}<input type="checkbox" id="spreadOn" data-fk="spreadOn" ${ks("M")} ${f.spread ? "checked" : ""} /></span>
+      </label>
+      ${f.spread ? `
+        <div class="seg sm" id="planKind" style="margin-top:16px">
+          <button data-v="spread" data-fk="kind:spread" aria-pressed="${f.planKind === "spread"}">Paid upfront</button>
+          <button data-v="emi" data-fk="kind:emi" aria-pressed="${f.planKind === "emi"}">Paying in EMIs</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
+          ${[3, 6, 12, 24].map((n) => `<button class="chip" data-months="${n}" data-fk="months:${n}" aria-pressed="${f.months === n && !f.perMonth}">${n} months</button>`).join("")}
+        </div>
+        <div class="grid3">
+          <div><p class="label">Months</p><input class="input" id="months" data-fk="monthsIn" type="number" min="1" max="360" inputmode="numeric" value="${f.months}" /></div>
+          <div><p class="label">Per month</p><input class="input money" id="perMonth" data-fk="perMonth" inputmode="decimal" placeholder="${sch[0] ? sch[0].amt.toFixed(2) : "auto"}" value="${esc(f.perMonth)}" /></div>
+          <div><p class="label">Starts</p><input class="input" id="planStart" data-fk="planStart" type="month" value="${f.planStart}" /></div>
+        </div>
+        ${sch.length ? `
+          <div class="sched" aria-label="Monthly schedule">
+            ${sch.slice(0, 12).map((s, i) => `<div class="sched-col" title="${monthLabel(s.d)}: ${fmt(s.amt)}"><span class="sched-bar ${i === 0 ? "now" : ""}" style="height:${Math.max(8, (s.amt / max) * 44)}px"></span><small>${monthLabel(s.d)}</small></div>`).join("")}
+            ${sch.length > 12 ? `<div class="sched-col"><span class="xs faint" style="margin-top:auto">+${sch.length - 12}</span><small>&nbsp;</small></div>` : ""}
+          </div>
+          <p class="sm muted" style="margin:10px 0 0"><span class="money" style="color:var(--text)">${fmt(base)}</span> → <span class="money" style="color:var(--text)">${fmt(sch[0].amt)}</span>/mo · ${monthLabel(sch[0].d)} – ${monthLabel(sch[sch.length - 1].d)}</p>
+          ${c && c.budget ? `<p class="sm muted" style="margin:4px 0 0">${c.name} this month counts <span class="money" style="color:var(--text)">${fmt(sch[0].amt)}</span> instead of <span class="money" style="color:var(--text)">${fmt(base)}</span>${c.spent + base > c.budget && c.spent + sch[0].amt <= c.budget ? ", so you stay under budget" : ""}</p>` : ""}
+          <p class="xs faint" style="margin:6px 0 0">${f.planKind === "spread" ? "Paid upfront: you pay it all now, but it counts a bit each month" : "EMI: each installment counts in the month it's due"}</p>
+        ` : `<p class="sm muted" style="margin:12px 0 0">Enter an amount above to see the schedule</p>`}
+      ` : ""}
+    </div>`;
+}
+function renderRepeat(base) {
+  const f = S.form;
+  const n = f.repeatCount;
+  const dates = f.repeat ? Array.from({ length: n }, (_, i) => addDays(f.date, i * 14)) : [];
+  return `<div class="sub-card">
+      <label class="toggle-row">
+        <span><span style="display:block;font-weight:500">Repeat as bi-weekly paychecks</span><span class="sm muted">A paycheck every 2 weeks, starting ${dayLabel(f.date) === "Today" ? "today" : dayLabel(f.date)}</span></span>
+        <span style="display:flex;gap:10px;align-items:center">${k("M")}<input type="checkbox" id="repeatOn" data-fk="repeatOn" ${ks("M")} ${f.repeat ? "checked" : ""} /></span>
+      </label>
+      ${f.repeat ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;align-items:center">
+          ${[6, 13, 26].map((c) => `<button class="chip" data-count="${c}" data-fk="count:${c}" aria-pressed="${n === c}">${c === 26 ? "A year (26)" : c === 13 ? "6 months (13)" : "3 months (6)"}</button>`).join("")}
+          <input class="input" id="repeatCount" data-fk="repeatCount" type="number" min="2" max="52" value="${n}" style="width:80px;height:32px" aria-label="Number of paychecks" />
+        </div>
+        <p class="sm muted" style="margin:12px 0 0">${n} × <span class="money" style="color:var(--text)">${base ? fmt(base) : "—"}</span> · ${dayLabel(dates[0])} – ${dayLabel(dates[dates.length - 1])}${base ? ` · <span class="money" style="color:var(--text)">${fmt(base * n)}</span> total` : ""}</p>
+      ` : ""}
+    </div>`;
+}
+function renderPad() {
+  const keys = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", ".", "0", "⌫", "+"];
+  return `<div class="pad">${keys.map((k) => `<button data-k="${k}" class="${"÷×−+".includes(k) ? "op" : ""}" aria-label="${k === "⌫" ? "Delete" : k}">${k === "⌫" ? icon(I.back) : k}</button>`).join("")}
+    <button data-k="C" style="grid-column: span 1">C</button><button data-k="=" class="done" style="grid-column: span 3">Done</button></div>`;
+}
+function padPress(k) {
+  const f = S.form;
+  if (k === "⌫") f.expr = f.expr.slice(0, -1);
+  else if (k === "C") f.expr = "";
+  else if (k === "=") { const v = evalExpr(f.expr); if (v != null) f.expr = String(v); if (S.width !== "phone") S.padOpen = false; }
+  else f.expr += { "÷": "/", "×": "*", "−": "-" }[k] || k;
+  renderForm();
+}
+function renderFormPreview(amount, c) {
+  const f = S.form;
+  const p = payById(f.pay);
+  const ready = amount != null && amount > 0 && f.cat;
+  return `<div class="ledger">
+    <div class="ledger-head"><span>Will be added as</span>${ready ? "" : `<span class="xs" style="color:var(--warn)">${amount == null || amount <= 0 ? "Needs an amount" : "Needs a category"}</span>`}</div>
+    <div class="row"><div class="row-main">
+      <span class="avatar" style="${avatarStyle(f.cat)}">${initials(f.merchant)}</span>
+      <div style="min-width:0;flex:1"><div class="row-title">${esc(f.merchant || (c ? c.name : "No place yet"))}</div>
+      <div class="row-sub">${dayLabel(f.date)} · ${c ? c.name + (f.sub ? " › " + esc(f.sub) : "") : "—"} · ${p.name}${f.type === "expense" && f.split && f.people.length ? ` · split with ${f.people.map((p) => esc(p.name)).join(", ")}` : ""}${f.trip ? " · " + esc(TRIPS.find((t) => t.id === f.trip).name) : ""}${f.type === "expense" && f.spread ? ` · over ${f.months} mo` : ""}${f.type === "income" && f.repeat ? ` · every 2 weeks × ${f.repeatCount}` : ""}</div></div>
+      <span style="text-align:right"><span class="money row-amt ${f.type !== "expense" ? "income" : ""}" style="display:block">${amount != null ? (f.type === "expense" ? "" : "+") + fmt(amount, f.currency) : "—"}</span>${(() => { const sp = f.type === "expense" && splitShares(amount, f); return sp && !sp.over ? `<span class="xs faint">yours <span class="money">${fmt(sp.me, f.currency)}</span></span>` : ""; })()}</span>
+    </div></div></div>`;
+}
+
+/* =====================================================================
+   Footer, toasts, chrome
+   ===================================================================== */
+function renderFoot() {
+  const foot = document.getElementById("foot");
+  const help = `<button class="btn ghost sm k" id="helpBtn" style="margin-right:auto">Shortcuts <kbd>?</kbd></button>`;
+  if (S.mode === "describe") {
+    const n = S.entries.filter((e) => e.amount != null && e.cat).length;
+    foot.innerHTML = `${help}<span class="xs faint k" style="${S.entries.length ? "" : "display:none"}"><kbd>⇧↵</kbd> new line</span>
+      <button class="btn primary" id="saveD" ${n ? "" : "disabled"} style="margin-left:${S.width === "phone" ? "auto" : "0"}">${n > 1 ? `Add ${n}` : "Add"} <kbd class="k">↵</kbd></button>`;
+    document.getElementById("saveD").onclick = saveDescribe;
+  } else {
+    const amount = evalExpr(S.form.expr);
+    const sp = S.form.type === "expense" ? splitShares(amount, S.form) : null;
+    const ok = amount != null && amount > 0 && S.form.cat && !(sp && sp.over);
+    foot.innerHTML = `${help}<button class="btn outline" id="again" ${ok ? "" : "disabled"} aria-keyshortcuts="Shift+Meta+Enter">Add &amp; another <kbd class="k">⇧${MOD}↵</kbd></button>
+      <button class="btn primary" style="flex:1" id="saveF" ${ok ? "" : "disabled"} aria-keyshortcuts="Meta+Enter">Add ${amount ? fmt(amount, S.form.currency) : ""} <kbd class="k">${MOD}↵</kbd></button>`;
+    const go = (again) => {
+      const owed = sp ? (S.form.paidBy === "me" ? ` · ${S.form.people.map((p, i) => `${p.name} owes you ${fmt(sp.others[i], S.form.currency)}`).join(", ")}` : ` · you owe ${S.form.paidBy} ${fmt(sp.me, S.form.currency)}`) : "";
+      toast(`Added ${fmt(amount, S.form.currency)}${S.form.merchant ? " at " + S.form.merchant : ""}${owed}`, true);
+      const keep = { type: S.form.type, date: S.form.date, currency: S.form.currency, pay: S.form.pay, trip: S.form.trip };
+      S.form = { ...S.form, ...keep, expr: "", merchant: "", cat: null, sub: "", note: "", link: "", split: false, people: [], splitHow: "equal", paidBy: "me", newPerson: false, filledFrom: null, spread: false, perMonth: "", repeat: false, dateOther: false };
+      S.focusAfter = again ? "amt" : null;
+      renderForm();
+    };
+    document.getElementById("again").onclick = () => go(true);
+    document.getElementById("saveF").onclick = () => go(false);
+  }
+  document.getElementById("helpBtn").onclick = toggleHelp;
+}
+
+/* Global shortcuts. ⌥/Alt + letter (by physical key, so ⌥E on a Mac doesn't type an accent) */
+const isTyping = (el) => el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["checkbox", "radio", "button"].includes(el.type)) || el.isContentEditable);
+const GLOBAL_KEYS = { d: () => { setMode("describe"); document.getElementById("desc")?.focus(); }, f: () => { setMode("form"); focusField("amt"); } };
+const DESC_KEYS = { a: () => document.getElementById("desc")?.focus(), v: () => toggleMic(), b: () => toast("Opens receipt reader") };
+const FORM_KEYS = {
+  e: () => setType("expense"), i: () => setType("income"), r: () => setType("refund"),
+  a: () => focusField("amt"), u: () => openCurrencyWheel(), w: () => focusField("merch"),
+  c: () => focusField("cats"), s: () => focusField(SUBS[S.form.cat] ? "subs" : "cats"), t: () => focusField("days"), p: () => focusField("pays"),
+  m: () => { const f = S.form; if (f.type === "expense") { f.spread = !f.spread; S.focusAfter = "spreadOn"; renderForm(); } else if (f.type === "income") { f.repeat = !f.repeat; S.focusAfter = "repeatOn"; renderForm(); } },
+  n: () => { S.moreOpen = true; S.focusAfter = S.form.type === "expense" ? "splitOn" : "note"; renderForm(); },
+};
+document.addEventListener("keydown", (ev) => {
+  if (ev.altKey && !ev.metaKey && !ev.ctrlKey && /^Key[A-Z]$/.test(ev.code)) {
+    const key = ev.code.slice(3).toLowerCase();
+    const fn = (S.mode === "form" ? FORM_KEYS : DESC_KEYS)[key] || GLOBAL_KEYS[key];
+    if (fn) { ev.preventDefault(); closePop(); closeHelp(); fn(); }
+    return;
+  }
+  if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
+    ev.preventDefault();
+    if (S.mode === "form") document.getElementById(ev.shiftKey ? "again" : "saveF")?.click();
+    else saveDescribe();
+    return;
+  }
+  if (ev.key === "?" && !isTyping(ev.target)) { ev.preventDefault(); toggleHelp(); }
+  if (ev.key === "Escape") { if (document.getElementById("help")) closeHelp(); else closePop(); }
+});
+function closeHelp() { document.getElementById("help")?.remove(); }
+function toggleHelp() {
+  if (document.getElementById("help")) return closeHelp();
+  const row = (keys, what) => `<div class="help-row"><span>${what}</span><span>${keys}</span></div>`;
+  const kb = (x) => `<kbd>${x}</kbd>`;
+  const el = document.createElement("div");
+  el.id = "help"; el.className = "help-scrim";
+  el.innerHTML = `<div class="help" role="dialog" aria-label="Keyboard shortcuts">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 class="card-title" style="margin:0;font-size:16px">Keyboard shortcuts</h3><button class="btn ghost icon" id="helpX" aria-label="Close">${icon(I.x)}</button></div>
+    <p class="label" style="margin-top:12px">Anywhere</p>
+    ${row(kb(ALT + "D"), "Describe it")}${row(kb(ALT + "F"), "Form")}${row(kb(MOD + "↵"), "Add")}${row(kb("Esc"), "Close popup")}${row(kb("?"), "This list")}
+    <p class="label" style="margin-top:16px">Describe it</p>
+    ${row(kb("↵"), "Add")}${row(kb("⇧↵"), "New line for another entry")}${row(kb(ALT + "V"), "Speak")}${row(kb(ALT + "B"), "Read a receipt")}${row(kb(ALT + "A"), "Back to the text box")}
+    <p class="label" style="margin-top:16px">Form</p>
+    ${row(kb(ALT + "E") + kb(ALT + "I") + kb(ALT + "R"), "Expense, income, refund")}
+    ${row(kb(ALT + "A"), "Amount")}${row(kb(ALT + "U"), "Currency")}${row(kb(ALT + "W"), "Where")}${row(kb(ALT + "C"), "Category")}${row(kb(ALT + "S"), "Subcategory")}
+    ${row(kb(ALT + "T"), "When")}${row(kb(ALT + "P"), "Paid with")}${row(kb(ALT + "M"), "Spread over months / bi-weekly")}${row(kb(ALT + "N"), "Split, note, trip, link")}
+    ${row(kb("↵"), "Pick and go to the next field")}${row(kb("←") + kb("→") + kb("↑") + kb("↓"), "Move inside a group")}${row(kb("Tab"), "Next field")}
+    ${row(kb("⇧" + MOD + "↵"), "Add &amp; another")}
+  </div>`;
+  document.body.appendChild(el);
+  el.onclick = (e) => { if (e.target === el) closeHelp(); };
+  el.querySelector("#helpX").onclick = closeHelp;
+  el.querySelector("#helpX").focus();
+}
+let toastT;
+function toast(msg, undo) {
+  const host = document.getElementById("toastHost");
+  host.innerHTML = `<div class="toast"><span>${esc(msg)}</span>${undo ? `<button>Undo</button>` : ""}</div>`;
+  clearTimeout(toastT); toastT = setTimeout(() => host.innerHTML = "", 3500);
+}
+
+function setMode(v) {
+  S.mode = v;
+  document.querySelectorAll("#pMode button, #modeSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+  document.getElementById("describeView").classList.toggle("hidden", v !== "describe");
+  document.getElementById("formView").classList.toggle("hidden", v !== "form");
+  v === "describe" ? renderDescribe() : renderForm();
+  renderNotes();
+}
+function bindSeg(id, fn) { document.querySelectorAll(`#${id} button`).forEach((b) => b.onclick = () => { document.querySelectorAll(`#${id} button`).forEach((x) => x.setAttribute("aria-pressed", x === b)); fn(b.dataset.v); }); }
+bindSeg("pMode", setMode);
+bindSeg("modeSeg", setMode);
+bindSeg("pWidth", (v) => { S.width = v; document.getElementById("sheet").classList.toggle("phone", v === "phone"); rerenderKeepFocus(); });
+bindSeg("pTheme", (v) => document.documentElement.dataset.theme = v);
+
+function renderNotes() {
+  const n = document.getElementById("notes");
+  n.innerHTML = S.mode === "describe" ? `
+    <h3 style="margin-top:0">Describe it: what changed</h3>
+    <ol>
+      <li><b>Reads as you type.</b> A local parser colours the amount, place, day, #category and @card in the text. No "Read it" step for normal entries</li>
+      <li><b>Shows the real row.</b> The preview looks like the Transactions list row it will become</li>
+      <li><b>Every field is a chip you can fix.</b> Dashed = filled from history or default; solid = you typed it</li>
+      <li><b>Budget impact.</b> "Dining this month: $231 → $245 of $250" so the number means something</li>
+      <li><b>AI only for gaps.</b> "Ask AI" appears when the parser can't place a field</li>
+      <li><b>Empty state = repeat.</b> Frequent places with usual amount and recent phrases, one tap to fill</li>
+      <li><b>Voice</b> shows live level bars and a timer, and words land in the box as you speak</li>
+    </ol>
+    <h3>Try typing</h3>
+    <ul>
+      <li><code>54.20 kroger yesterday</code></li>
+      <li><code>12+8.50 lunch at chipotle @amex</code></li>
+      <li><code>€30 dinner on saturday, 6.45 starbucks</code></li>
+      <li><code>got paid 2400</code></li>
+      <li><code>40 at bookshop</code> (unknown place, needs category)</li>
+    </ul>` : `
+    <h3 style="margin-top:0">Form: what changed</h3>
+    <ol>
+      <li><b>Amount is the hero</b> and does math (24.99+3.50). Enter jumps to Where</li>
+      <li><b>Currency wheel</b>: click the code (or ⌥U). Scroll, ↑↓, or type a letter; Enter picks</li>
+      <li><b>Where fills the rest</b>: usual category, subcategory, card and amount, with Undo</li>
+      <li><b>Category tiles show budget left</b>; picking one reveals its <b>subcategories</b></li>
+      <li><b>When</b>: today + 4 days before, then <b>Other</b> opens a date picker</li>
+      <li><b>Paid with</b> as card tiles</li>
+      <li><b>Spread over months</b> (expense) / <b>bi-weekly</b> (income) is a direct toggle, details open when on</li>
+      <li><b>Split</b> is first in "Split, note, trip, link": pick people from a wheel (or type a new name), split equally, by amounts or %, choose who paid. Your share is what counts; the rest shows as owed</li>
+      <li><b>Trip</b> is a wheel too, and suggests the trip whose dates cover the day you picked</li>
+      <li><b>Keyboard</b>: every section shows its ⌥ key on desktop. Enter picks and moves to the next field; arrows move inside a group; Tab skips groups. <kbd>?</kbd> lists everything</li>
+    </ol>
+    <h3>Keyboard run-through</h3>
+    <ol>
+      <li>⌥F, type <code>12+8.5</code>, Enter</li>
+      <li>↓ Enter on a place (fills category + sub)</li>
+      <li>Enter on When, Enter on card, ⌘Enter</li>
+    </ol>
+    <p class="xs faint" style="margin-top:12px">Phone width hides the key hints</p>`;
+}
+
+setMode("describe");
+</script>
+</body>
+</html>

@@ -226,8 +226,8 @@ export function ShortcutsProvider({ initialPlatform, children }: { initialPlatfo
       const live = COMMANDS.filter((c) => {
         const b = bindings[c.id];
         if (!b) return false;
-        // in a sheet, only list movement and closing the command menu with its own key work
-        if (dialog && !(c.id === "list.next" || c.id === "list.prev" || (c.id === "palette.open" && paletteOpen))) return false;
+        // in a sheet, only list movement, sheet commands (the add sheet's own keys) and closing the command menu with its own key work
+        if (dialog && !(c.sheet || c.id === "list.next" || c.id === "list.prev" || (c.id === "palette.open" && paletteOpen))) return false;
         if (typing && c.notInInputs) return false;
         return true;
       });

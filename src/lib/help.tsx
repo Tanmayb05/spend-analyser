@@ -63,18 +63,23 @@ export const HELP = {
   plans: (
     <>
       <p>
-        <b>Plans</b> are big purchases you count over several months instead of all at once, e.g. a $1,200 laptop as
-        $100 a month for 12 months. That keeps one expensive month from skewing your averages and budgets.
+        <b>Plans</b> are costs counted month by month instead of all at once: a $1,200 laptop as $100 a month for 12
+        months, or rent at $553.50 a month for a 6-month lease. That keeps one expensive month from skewing your averages
+        and budgets.
       </p>
       <p>
-        <b>Paid upfront</b> means you already paid in full and only the counting is spread. Each month&apos;s part shows in
-        Activity as “Spread 3/12”.
+        <b>Monthly bill</b> (rent, utilities, tuition, a phone plan): you pay each month. Each payment counts in the month
+        it&apos;s due and shows in Activity as “EMI 2/12”.
       </p>
       <p>
-        <b>EMI</b> means you&apos;re paying it off month by month (card or loan installments). Each installment counts in the
-        month it&apos;s due and shows in Activity as “EMI 2/12”.
+        <b>Paid in full</b> (shopping): the money already left, only the counting is spread. Each month&apos;s part shows
+        in Activity as “Spread 3/12”.
       </p>
-      <p>To add one, add the purchase, turn on <b>Spread this cost</b> and pick which kind it is.</p>
+      <p>
+        To add one, turn on <b>Monthly</b> in the add form, or type it in the amount: “98.82 over 6” for a purchase,
+        “553.50 x 6 months” for a bill. The kind is guessed from the place (what you picked last time) or the category;
+        tap the line under the schedule to flip it.
+      </p>
     </>
   ),
   cards: (
@@ -256,7 +261,7 @@ export const HELP = {
         exchange rate from each transaction&apos;s own date.
       </p>
       <p>
-        <b>Spread months</b>: pre-filled when you turn on “Spread this cost”.
+        <b>Spread months</b>: pre-filled when you turn on “Monthly” in the add form.
       </p>
       <p>
         <b>Add transaction opens</b>: “Describe it” lets you type or say what you spent, then check the result and save. “Form”
@@ -284,12 +289,12 @@ export const HELP = {
     </>
   ),
   payments: <p>Cards, accounts and cash you pay with. Optional on each transaction; filter by them on the Transactions page. Tap the star on one to make it the default: it is pre-selected on every new transaction. Tap the card icon to mark one as a credit card with its limit and billing days.</p>,
-  people: <p>Who paid for an expense, you or someone else. Settle up below turns that into a balance per person.</p>,
+  people: <p>Who paid for an expense, you or someone else, and who you split costs with. Settle up below turns that into a balance per person.</p>,
   settleUp: (
     <>
       <p>
-        Built only from <b>Paid by</b>, since transactions have no split. Every expense is treated as your own spend: when
-        someone else paid, you owe them that amount.
+        Built from <b>Paid by</b> and <b>splits</b>. An expense that isn&apos;t split is your own spend: when someone else paid, you owe them
+        that amount. A split you paid means each person owes you their share; a split someone else paid means you owe them your share.
       </p>
       <p>
         A refund tagged to a person went back to them, so it takes that much off what you owe. If refunds are bigger than what they paid, they owe you the difference.

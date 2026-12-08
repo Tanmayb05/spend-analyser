@@ -24,7 +24,7 @@ type Row = {
 
 /**
  * Every plan in one view: stats, 12-month chart, active and finished lists.
- * Paid-upfront spreads and EMIs share it; each ticket carries a badge for which it is.
+ * Monthly bills (emi) and paid-in-full purchases (spread) share it; each ticket carries a badge for which it is.
  */
 export async function PlansView() {
   const ref = await getReferenceData();
@@ -126,7 +126,7 @@ export async function PlansView() {
         <Card>
           <EmptyState
             title="No plans yet"
-            body={<>Bought something big? Add it and turn on <b className="font-medium text-text">Spread this cost</b>. Choose <b className="font-medium text-text">Paid upfront</b> to count a slice each month instead of all at once, or <b className="font-medium text-text">Paying in EMIs</b> if you&apos;re paying it off in installments.</>}
+            body={<>Rent on a lease, tuition in parts, or a big purchase you&apos;d rather count a slice at a time. Turn on <b className="font-medium text-text">Monthly</b> when you add it, or type <b className="font-medium text-text">553.50 x 6 months</b> or <b className="font-medium text-text">98.82 over 6</b> in the amount.</>}
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <AddPlanButton kind="spread" />

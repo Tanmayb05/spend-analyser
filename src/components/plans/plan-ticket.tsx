@@ -40,7 +40,7 @@ function Notch({ edge }: { edge: "top" | "bottom" }) {
 }
 
 /**
- * A plan drawn as a punch card: one hole per installment (filled = paid, ringed = next due, hollow = still ahead),
+ * A plan drawn as a punch card: one hole per month (filled = paid or counted, ringed = next, hollow = still ahead),
  * with a stub across a perforated line that shows how many are punched and what is left.
  */
 export function PlanTicket({ p, onOpen }: { p: PlanView; onOpen: (p: PlanView) => void }) {
@@ -48,6 +48,8 @@ export function PlanTicket({ p, onOpen }: { p: PlanView; onOpen: (p: PlanView) =
   const cat = app.maps.category.get(p.categoryId);
   const done = p.paidCount >= p.count;
   const left = Math.max(0, p.total - p.paid);
+  // a bill is paid month by month; a paid-in-full purchase is only counted month by month
+  const emi = p.kind === "emi";
   return (
     <div className="relative">
       <button
@@ -61,9 +63,9 @@ export function PlanTicket({ p, onOpen }: { p: PlanView; onOpen: (p: PlanView) =
           <span className="flex items-center gap-2">
             <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: categoryColor(cat) }} />
             <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-            <Badge tone="neutral" className="shrink-0">{p.kind === "emi" ? "EMI" : "Paid upfront"}</Badge>
+            <Badge tone="neutral" className="shrink-0">{emi ? "Monthly bill" : "Paid in full"}</Badge>
           </span>
-          <span role="img" aria-label={`${p.paidCount} of ${p.count} installments paid`} className="mt-3 flex flex-wrap gap-1.5">
+          <span role="img" aria-label={`${p.paidCount} of ${p.count} ${emi ? "payments made" : "months counted"}`} className="mt-3 flex flex-wrap gap-1.5">
             {p.punches.map((h) => (
               <span
                 key={h.seq}
@@ -80,14 +82,14 @@ export function PlanTicket({ p, onOpen }: { p: PlanView; onOpen: (p: PlanView) =
           </span>
           <span className="mt-3 block text-xs text-muted">
             <span className="money">{formatMoney(p.perMonth, app.currency)}</span>/mo
-            {done ? " · finished" : p.nextDue ? ` · next ${relativeDays(p.nextDue, app.today)}` : ""}
+            {done ? " · finished" : p.nextDue ? ` · ${emi ? "next due" : "next counts"} ${relativeDays(p.nextDue, app.today)}` : ""}
           </span>
           {p.lastDue ? <span className="mt-1 block text-xs text-faint">{done ? "Ended" : "Ends"} {formatDay(p.lastDue)}</span> : null}
         </span>
         <span className="flex w-28 shrink-0 flex-col items-center justify-center gap-1 border-l border-dashed border-border p-compact text-center">
           <span className="num-lg text-2xl font-medium leading-none">{p.paidCount}</span>
-          <span className="text-xs text-muted">of {p.count} paid</span>
-          <span className="mt-2 block text-xs text-muted">{done ? "Done" : "Left"}</span>
+          <span className="text-xs text-muted">of {p.count} {emi ? "paid" : "counted"}</span>
+          <span className="mt-2 block text-xs text-muted">{done ? "Done" : emi ? "Left to pay" : "Left to count"}</span>
           {done ? null : <span className="money text-sm font-medium">{formatMoney(left, app.currency, { whole: true })}</span>}
         </span>
       </button>

@@ -9,7 +9,7 @@
  */
 import { bindingProblem, bindingsClash, normalizeBinding } from "./keys";
 
-export type CommandGroup = "General" | "Go to" | "Lists" | "Transactions";
+export type CommandGroup = "General" | "Go to" | "Lists" | "Transactions" | "Add transaction";
 
 export type Command = {
   id: string;
@@ -24,7 +24,11 @@ export type Command = {
   repeat?: boolean;
   /** Modifier shortcuts normally work while typing; these don't, because the browser's own meaning wins there (⌘A selects text). */
   notInInputs?: boolean;
+  /** Works inside the Add transaction sheet (other commands are off while a sheet is open). */
+  sheet?: boolean;
 };
+
+const ADD = "Add transaction sheet";
 
 /** Pages reachable with "g" then a letter. Kept beside NAV's hrefs (src/components/shell/nav.ts). */
 export const GO_TO: { id: string; label: string; href: string; key: string }[] = [
@@ -39,7 +43,7 @@ export const GO_TO: { id: string; label: string; href: string; key: string }[] =
 
 export const COMMANDS: Command[] = [
   { id: "palette.open", label: "Open the command menu", group: "General", default: "$mod+k" },
-  { id: "help.open", label: "Show keyboard shortcuts", group: "General", default: "?" },
+  { id: "help.open", label: "Show keyboard shortcuts", group: "General", default: "?", sheet: true },
   { id: "txn.new", label: "Add a transaction", group: "General", default: "n" },
   { id: "search.focus", label: "Search", group: "General", default: "/", where: "Transactions; elsewhere it opens the command menu" },
 
@@ -54,11 +58,31 @@ export const COMMANDS: Command[] = [
   { id: "select.toggle", label: "Select or clear the focused entry", group: "Transactions", default: "x", where: "While selecting" },
   { id: "select.all", label: "Select all entries", group: "Transactions", default: "$mod+a", notInInputs: true, where: "While selecting" },
   { id: "select.delete", label: "Delete selected entries", group: "Transactions", default: "$mod+backspace", notInInputs: true, where: "While selecting; you can undo" },
+
+  // Add transaction sheet. Alt/⌥ + letter so they work while typing in a field (the physical key is read, so ⌥E doesn't type an accent).
+  { id: "entry.describe", label: "Describe it", group: "Add transaction", default: "alt+d", sheet: true, where: ADD },
+  { id: "entry.form", label: "Form", group: "Add transaction", default: "alt+f", sheet: true, where: ADD },
+  { id: "entry.save", label: "Add", group: "Add transaction", default: "$mod+enter", sheet: true, where: ADD },
+  { id: "entry.again", label: "Add and start another", group: "Add transaction", default: "$mod+shift+enter", sheet: true, where: "Form" },
+  { id: "entry.expense", label: "Expense", group: "Add transaction", default: "alt+e", sheet: true, where: "Form" },
+  { id: "entry.income", label: "Income", group: "Add transaction", default: "alt+i", sheet: true, where: "Form" },
+  { id: "entry.refund", label: "Refund", group: "Add transaction", default: "alt+r", sheet: true, where: "Form" },
+  { id: "entry.amount", label: "Amount, or the Describe it box", group: "Add transaction", default: "alt+a", sheet: true, where: ADD },
+  { id: "entry.currency", label: "Currency", group: "Add transaction", default: "alt+u", sheet: true, where: "Form" },
+  { id: "entry.where", label: "Where", group: "Add transaction", default: "alt+w", sheet: true, where: "Form" },
+  { id: "entry.category", label: "Category", group: "Add transaction", default: "alt+c", sheet: true, where: "Form" },
+  { id: "entry.subcategory", label: "Subcategory", group: "Add transaction", default: "alt+s", sheet: true, where: "Form" },
+  { id: "entry.when", label: "When", group: "Add transaction", default: "alt+t", sheet: true, where: "Form" },
+  { id: "entry.paidWith", label: "Paid with", group: "Add transaction", default: "alt+p", sheet: true, where: "Form" },
+  { id: "entry.spread", label: "Monthly (bill or paid in full), or repeat bi-weekly", group: "Add transaction", default: "alt+m", sheet: true, where: "Form" },
+  { id: "entry.more", label: "Split, note, trip, link", group: "Add transaction", default: "alt+n", sheet: true, where: "Form" },
+  { id: "entry.speak", label: "Speak", group: "Add transaction", default: "alt+v", sheet: true, where: "Describe it" },
+  { id: "entry.receipt", label: "Read a receipt", group: "Add transaction", default: "alt+b", sheet: true, where: ADD },
 ];
 
 export const COMMAND_BY_ID = new Map(COMMANDS.map((c) => [c.id, c]));
 
-export const GROUP_ORDER: CommandGroup[] = ["General", "Go to", "Lists", "Transactions"];
+export const GROUP_ORDER: CommandGroup[] = ["General", "Go to", "Lists", "Transactions", "Add transaction"];
 
 /** Keys that work without a setting. Shown in the help sheet and settings so people know they exist. */
 export const BUILT_IN: { label: string; keys: string[] }[] = [

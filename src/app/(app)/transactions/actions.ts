@@ -5,12 +5,13 @@ import { requireUser } from "@/lib/supabase/server";
 import { getRate } from "@/lib/fx";
 import { biweeklyDates } from "@/lib/biweekly";
 import { transactionSchema, type TransactionInput } from "@/lib/validation/transaction";
-import type { Installment, SpreadPlan, Transaction } from "@/lib/data/types";
+import type { Installment, SpreadPlan, Transaction, TransactionSplit } from "@/lib/data/types";
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; fields?: Record<string, string> };
 
 function friendly(message: string): string {
   if (message.includes("already covers the total")) return "Per-month amount is too high for that many months.";
+  if (message.includes("split shares add up")) return "Shares add up to more than the amount.";
   if (message.includes("foreign key")) return "One of the selected options no longer exists. Refresh and try again.";
   return message;
 }
@@ -37,12 +38,15 @@ export async function saveTransaction(input: TransactionInput): Promise<ActionRe
     }
   }
 
-  const { repeat, wish_id, ...row } = p;
+  const { repeat, wish_id, split, ...row } = p;
+  const splitPayload = split
+    ? { splits: split.shares.map((s) => ({ person_id: s.person_id, name: s.name, amount: s.amount })), split_method: split.method }
+    : { splits: null, split_method: null };
   // Bi-weekly income: one real transaction per paycheck, first on the chosen date. The rate is fixed once so every paycheck matches.
   const dates = repeat ? biweeklyDates(p.date, repeat.count) : [p.date];
   let firstId = "";
   for (const [i, date] of dates.entries()) {
-    const { data, error } = await supabase.rpc("save_transaction", { p: { ...row, date, fx_rate: fx } });
+    const { data, error } = await supabase.rpc("save_transaction", { p: { ...row, ...splitPayload, date, fx_rate: fx } });
     if (error) {
       if (i > 0) revalidatePath("/", "layout");
       const saved = i > 0 ? ` ${i} of ${dates.length} paychecks were added before it failed.` : "";
@@ -64,15 +68,16 @@ export async function saveTransaction(input: TransactionInput): Promise<ActionRe
   return { ok: true, data: { id: firstId, created: dates.length } };
 }
 
-export type DeletedSnapshot = { transactions: Transaction[]; plans: SpreadPlan[]; installments: Installment[] };
+export type DeletedSnapshot = { transactions: Transaction[]; plans: SpreadPlan[]; installments: Installment[]; splits: TransactionSplit[] };
 
 export async function deleteTransactions(ids: string[]): Promise<ActionResult<DeletedSnapshot>> {
-  if (!ids.length) return { ok: true, data: { transactions: [], plans: [], installments: [] } };
+  if (!ids.length) return { ok: true, data: { transactions: [], plans: [], installments: [], splits: [] } };
   const { supabase } = await requireUser();
 
-  const [txns, plans] = await Promise.all([
+  const [txns, plans, splits] = await Promise.all([
     supabase.from("transactions").select("*").in("id", ids),
     supabase.from("spread_plans").select("*").in("transaction_id", ids),
+    supabase.from("transaction_splits").select("*").in("transaction_id", ids),
   ]);
   const planIds = (plans.data ?? []).map((p) => p.id);
   const inst = planIds.length ? await supabase.from("installments").select("*").in("plan_id", planIds) : { data: [] };
@@ -81,7 +86,7 @@ export async function deleteTransactions(ids: string[]): Promise<ActionResult<De
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/", "layout");
-  return { ok: true, data: { transactions: txns.data ?? [], plans: plans.data ?? [], installments: inst.data ?? [] } };
+  return { ok: true, data: { transactions: txns.data ?? [], plans: plans.data ?? [], installments: inst.data ?? [], splits: splits.data ?? [] } };
 }
 
 /** Undo for deleteTransactions: re-inserts the exact rows (same ids, plans and schedules). */
@@ -89,9 +94,14 @@ export async function restoreTransactions(snap: DeletedSnapshot): Promise<Action
   const { supabase, userId } = await requireUser();
   const owned = <T extends { user_id: string }>(rows: T[]) => rows.filter((r) => r.user_id === userId);
 
-  const txns = owned(snap.transactions).map(({ base_amount: _generated, ...t }) => t);
+  const txns = owned(snap.transactions).map(({ base_amount: _generated, share_base_amount: _share, ...t }) => t);
   if (txns.length) {
     const { error } = await supabase.from("transactions").insert(txns);
+    if (error) return { ok: false, error: error.message };
+  }
+  const splits = owned(snap.splits ?? []);
+  if (splits.length) {
+    const { error } = await supabase.from("transaction_splits").insert(splits);
     if (error) return { ok: false, error: error.message };
   }
   const plans = owned(snap.plans);

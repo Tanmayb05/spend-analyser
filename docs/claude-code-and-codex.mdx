@@ -1,0 +1,319 @@
+---
+title: Using Claude Code and Codex Together
+description: A practical multi-agent software engineering workflow
+---
+
+import { useState } from 'react';
+
+export function WorkflowSelector() {
+  const [level, setLevel] = useState('Medium');
+  const steps = {
+    Small: ['Implement using either agent', 'Run tests and linting', 'Inspect diff and commit'],
+    Medium: ['Primary agent plans and implements', 'Secondary agent independently reviews', 'Primary agent addresses valid findings', 'Run tests and merge'],
+    Complex: ['Document requirements', 'Generate architecture plan', 'Independent architecture review', 'Implement in isolated worktrees', 'Cross-agent code review', 'Integration and security testing', 'Human approval and merge']
+  };
+  return <section style={{border:'1px solid #8885',borderRadius:12,padding:16}}><strong>Development workflow selector</strong><div style={{display:'flex',gap:8,margin:'12px 0',flexWrap:'wrap'}}>{Object.keys(steps).map(x=><button key={x} aria-pressed={level===x} onClick={()=>setLevel(x)} style={{padding:'8px 16px',border:'1px solid #888',borderRadius:8,fontWeight:level===x?700:400}}>{x}</button>)}</div><ol>{steps[level].map(x=><li key={x}>{x}</li>)}</ol></section>;
+}
+
+export const prompts = {
+  Architecture: 'Act as a senior software architect. Explore the existing codebase and relevant documentation. Design a solution for the requested feature without modifying source code. Identify reusable components, alternatives, trade-offs, API contracts, edge cases, security risks and acceptance criteria. Save the implementation plan in docs/tasks/.',
+  'Plan review': 'Act as an independent staff engineer. Review the proposed implementation plan against the actual repository. Challenge assumptions, unnecessary abstractions, scalability, security and maintainability. Identify concrete problems and simpler alternatives. Do not implement changes. Prioritize findings by severity.',
+  Implementation: 'Implement the approved task specification. Follow AGENTS.md and existing project conventions. Keep changes focused. Add relevant tests and execute validation commands. Document deviations from the plan, modified files, test results and remaining limitations.',
+  'Code review': 'Review the current Git diff against the requirements and AGENTS.md. Independently inspect affected code paths. Look for correctness bugs, regressions, security issues, race conditions, performance problems and missing tests. Provide severity, file and line references, evidence and suggested fixes. Do not modify code or invent findings.',
+  Debugging: 'Independently investigate the reported bug. Reproduce it, trace the relevant execution path and identify the root cause. Distinguish verified evidence from hypotheses. Propose the smallest safe fix and a regression test. Do not make speculative changes.',
+  Handoff: 'Prepare a handoff for another coding agent. Include the task objective, current branch, relevant files, completed changes, architectural decisions, commands executed, test results, unresolved issues and exact next steps. Do not include secrets.'
+};
+
+export function PromptPicker() {
+  const [selected,setSelected] = useState('Architecture');
+  const [status,setStatus] = useState('');
+  return <section style={{border:'1px solid #8885',borderRadius:12,padding:16}}><label>Prompt type: <select value={selected} onChange={e=>{setSelected(e.target.value);setStatus('')}}>{Object.keys(prompts).map(x=><option key={x}>{x}</option>)}</select></label><p>{prompts[selected]}</p><button onClick={async()=>{try{await navigator.clipboard.writeText(prompts[selected]);setStatus('Copied')}catch{setStatus('Copy the text manually')}}}>Copy prompt</button><span role="status" style={{marginLeft:8}}>{status}</span></section>;
+}
+
+export function Flow({steps}) {
+  return <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:8,margin:'20px 0'}}>{steps.map((s,i)=><React.Fragment key={i}>{i>0&&<span aria-hidden="true">↓</span>}<div style={{border:'1px solid '+(s[2]||'#888'),borderRadius:10,padding:12,width:'min(100%,420px)',boxSizing:'border-box',textAlign:'center'}}><strong>{s[0]}</strong><div style={{fontSize:'0.9em',opacity:.8}}>{s[1]}</div></div></React.Fragment>)}</div>;
+}
+
+# How to use Claude Code and Codex together
+
+Treat Claude Code and Codex as independent software engineers, rather than two chatbots generating code. One can architect and implement features while the other independently reviews, tests and challenges decisions. They can also develop separate features in parallel.
+
+For full-stack projects such as Spend Analyzer, use a shared repository, project instructions, Git worktrees and a structured review workflow.
+
+## 1. Choose a collaboration model
+
+| Model | Workflow | Best for |
+|---|---|---|
+| Developer + Reviewer | One implements; the other reviews and tests | Everyday production code |
+| Architect + Implementer | One plans; the other implements | Complex features and migrations |
+| Parallel Developers | Separate branches and worktrees | Independent frontend/backend tasks |
+| Independent Experts | Both investigate independently | Architecture, difficult bugs, security |
+
+Use Developer + Reviewer by default, parallel development for independent tasks, and Independent Experts for important decisions. Rotate roles based on results.
+
+## 2. Create a shared project context
+
+The agents maintain separate conversational context. Persist important knowledge in the repository.
+
+```text
+my-project/
+├── AGENTS.md
+├── CLAUDE.md
+├── README.md
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── ROADMAP.md
+│   ├── DECISIONS.md
+│   ├── CONVENTIONS.md
+│   ├── tasks/
+│   └── reviews/
+├── src/
+└── tests/
+```
+
+Start with `AGENTS.md`, `CLAUDE.md` and a task specification for smaller projects.
+
+### AGENTS.md — Single source of truth
+
+```markdown
+# Project Engineering Guidelines
+
+## Context
+- Read relevant project documentation before making changes.
+- Follow existing architecture and coding conventions.
+- Check git status and existing changes before editing.
+
+## Development
+- Prefer simple, maintainable, production-quality solutions.
+- Reuse existing components and utilities.
+- Avoid unnecessary dependencies and abstractions.
+- Do not modify unrelated files.
+- Do not introduce breaking API changes without approval.
+
+## Quality
+- Run relevant tests, linting and type checking.
+- Add regression tests for bug fixes.
+- Validate edge cases and failure scenarios.
+- Never claim tests passed unless they were executed.
+
+## Multi-Agent Collaboration
+- Claude Code and Codex share this repository.
+- Review existing changes before starting work.
+- Do not overwrite another agent's uncommitted changes.
+- Use separate branches/worktrees for parallel development.
+- Record significant architectural decisions.
+- Separate implementation from independent code review.
+
+## Task Completion
+Report:
+1. Summary of changes
+2. Files modified
+3. Tests executed and results
+4. Known limitations
+5. Remaining work
+```
+
+### CLAUDE.md — Reuse the same instructions
+
+```markdown
+@AGENTS.md
+
+## Claude-specific instructions
+- Use plan mode for significant architectural changes.
+- Request an independent Codex review for complex changes.
+- Evaluate review findings before implementing fixes.
+```
+
+## 3. Install the Codex plugin inside Claude Code
+
+The preceding guide describes the [OpenAI Codex plugin for Claude Code](https://github.com/openai/codex-plugin-cc). Check its current README for version-specific requirements and commands before installing.
+
+Inside Claude Code:
+
+```text
+/plugin marketplace add openai/codex-plugin-cc
+/plugin install codex@openai-codex
+/reload-plugins
+/codex:setup
+```
+
+If necessary, install the CLI in your terminal:
+
+```bash
+npm install -g @openai/codex
+codex login
+```
+
+| Command | Purpose |
+|---|---|
+| `/codex:review` | Independent code review |
+| `/codex:adversarial-review` | Challenge design and implementation |
+| `/codex:rescue` | Delegate debugging or implementation |
+| `/codex:transfer` | Continue a session in Codex |
+| `/codex:status` | Check delegated tasks |
+| `/codex:result` | Retrieve results |
+| `/codex:cancel` | Cancel a task |
+| `/codex:setup` | Configure integration |
+
+```text
+/codex:adversarial-review --background Look for authentication bypasses, race conditions, security vulnerabilities and unnecessary complexity.
+```
+
+```text
+/codex:rescue investigate the failing integration tests and implement the smallest safe fix
+```
+
+```text
+/codex:transfer
+```
+
+Usage and authentication depend on the installed integration and your account. The original guide described Node.js 18.18+ as a requirement; verify against the current README.
+
+## 4. Recommended end-to-end development workflow
+
+<Flow steps={[
+ ['You — Product owner','Requirements and acceptance criteria','#888888'],
+ ['Claude Code — Architect','Explore codebase and create plan','#D97757'],
+ ['Codex — Design reviewer','Challenge assumptions and risks','#258A70'],
+ ['Claude Code — Developer','Implement feature and tests','#D97757'],
+ ['Codex — Code reviewer','Find bugs and regressions','#258A70'],
+ ['Claude Code — Fixes','Resolve validated findings','#D97757'],
+ ['CI + Human approval','Tests, lint, type checks and merge','#888888']
+]}/>
+
+For small features, skip the independent architecture review. Use the full workflow for authentication, financial data, database migrations and security. Repeat reviews only when necessary.
+
+## 5. Run both agents in parallel using Git worktrees
+
+```text
+                    main
+                      |
+          +-----------+-----------+
+          |                       |
+   Claude worktree         Codex worktree
+   feat/frontend           feat/backend
+   React / UI / UX          API / DB / tests
+          |                       |
+          +-----------+-----------+
+                      |
+              Integration / CI
+```
+
+From the repository root:
+
+```bash
+git worktree add ../project-claude -b feat/frontend main
+git worktree add ../project-codex -b feat/backend main
+```
+
+Terminal 1:
+
+```bash
+cd ../project-claude
+claude
+```
+
+Terminal 2:
+
+```bash
+cd ../project-codex
+codex
+```
+
+Alternatively open the second worktree in Codex Desktop. Agree on API contracts, shared types and database schema before assigning parallel tasks. Use separate development ports and isolated test databases where necessary. Worktrees prevent local overwrites, not merge conflicts.
+
+## 6. Real-world example: Spend Analyzer
+
+**Feature: Ask Your Data**
+
+> How much did I spend on groceries last month compared to the previous month?
+
+| Stage | Agent | Responsibility |
+|---|---|---|
+| Architecture | Claude | Evaluate RAG, text-to-SQL and tool calling; design data flow and API |
+| Architecture review | Codex | Challenge design, SQL injection, leakage and numerical accuracy |
+| Frontend | Claude | Chat UI, charts, tables, loading and error states |
+| Backend | Codex | Query tools, SQL validation, aggregation, authorization and tests |
+| Cross-review | Both | Review each other's implementation |
+| Integration | CI + human | Verify integrated feature and merge |
+
+## 7. Which agent should handle which task?
+
+| Task | Primary | Secondary |
+|---|---|---|
+| Product brainstorming | Claude | Codex |
+| System architecture | Claude | Codex review |
+| UI/UX design | Claude | Codex review |
+| Frontend development | Claude | Codex |
+| Backend development | Codex | Claude |
+| Complex algorithms | Codex | Claude |
+| Database design | Codex | Claude |
+| Debugging | Either | Independent investigation |
+| Security auditing | Codex | Claude |
+| Code refactoring | Either | Cross-review |
+| Unit and integration tests | Codex | Claude |
+| Documentation | Claude | Codex |
+| Pull request review | Non-author agent | Human |
+
+These are experimental role assignments, not benchmark results. Rotate and evaluate against your actual codebase.
+
+## 8. Reusable prompts for both agents
+
+<PromptPicker />
+
+## 9. Should you automate the review cycle?
+
+The original guide describes an optional review gate:
+
+```text
+/codex:setup --enable-review-gate
+```
+
+Disable it with:
+
+```text
+/codex:setup --disable-review-gate
+```
+
+Automatic review loops may consume usage limits quickly. Start with manual reviews and check current plugin documentation before enabling the gate.
+
+<WorkflowSelector />
+
+## 10. Things to avoid
+
+| Anti-pattern | Better approach |
+|---|---|
+| Simultaneous edits to the same files | Separate worktrees |
+| Duplicate instructions | Shared `AGENTS.md` |
+| Indefinite review loops | Limit review rounds |
+| Copying entire conversations | Session transfer or task files |
+| Accepting every AI finding | Require concrete evidence |
+| Two agents for trivial changes | Single-agent execution |
+| AI approval as proof of correctness | Automated tests and human approval |
+| Exposing production credentials | Least-privilege permissions |
+
+## 11. Recommended personal AI engineering stack
+
+| Tool | Role |
+|---|---|
+| Claude Code | Primary interactive development |
+| Codex Desktop + CLI | Independent development, review, parallel tasks |
+| Codex plugin | Direct communication and handoff |
+| Git worktrees | Isolated execution environments |
+| AGENTS.md + CLAUDE.md | Shared engineering context |
+| GitHub Actions | Quality gates and CI/CD |
+| MCP servers | Controlled access to external tools and documentation |
+
+Start with the Codex plugin, shared AGENTS.md and Git worktrees. Add orchestration only when complexity justifies it.
+
+### Official resources
+
+- [Codex plugin for Claude Code](https://github.com/openai/codex-plugin-cc)
+- [Claude Code documentation](https://code.claude.com/docs/en/overview)
+- [Codex development workflows](https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex)
+- [Codex custom code review rules](https://developers.openai.com/blog/custom-code-review-rules-for-codex)
+- [Git worktree documentation](https://git-scm.com/docs/git-worktree)
+
+### Notes on this MDX export
+
+This is a portable adaptation of the preceding answer, not the original ChatGPT rendering format. Interactive controls use React and browser clipboard APIs. Use an MDX renderer with React support; enable client-side rendering for interactive components. Frontmatter requires renderer support or a frontmatter plugin. The original citations have been replaced with ordinary resource links. Plugin commands were carried over from the prior answer and have not been independently reverified during this conversion. This file has not been compiled or tested in your local renderer.

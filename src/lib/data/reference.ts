@@ -24,7 +24,7 @@ export const getReferenceData = cache(async (): Promise<ReferenceData> => {
     supabase.from("budgets").select("*").order("effective_month"),
     supabase
       .from("transactions")
-      .select("type, category_id, subcategory_id, merchant_id, payment_method_id, paid_by_id")
+      .select("type, category_id, subcategory_id, merchant_id, payment_method_id, paid_by_id, amount, currency, spread_plans(kind, months)")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(HINT_ROWS),

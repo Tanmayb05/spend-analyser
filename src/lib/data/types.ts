@@ -14,6 +14,7 @@ export type Person = Tables["people"]["Row"];
 export type Merchant = Tables["merchants"]["Row"];
 export type Trip = Tables["trips"]["Row"];
 export type Transaction = Tables["transactions"]["Row"];
+export type TransactionSplit = Tables["transaction_splits"]["Row"];
 export type SpreadPlan = Tables["spread_plans"]["Row"];
 export type Installment = Tables["installments"]["Row"];
 export type Receipt = Tables["receipts"]["Row"];

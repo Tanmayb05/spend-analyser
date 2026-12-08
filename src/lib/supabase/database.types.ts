@@ -442,15 +442,40 @@ isOneToOne: false
       referencedColumns: ["id","user_id"]
     }
                   ]
-                },"transactions": {
+                },"transaction_splits": {
                   Row: {
-                    "amount": number,"base_amount": number | null,"category_checked": boolean,"category_id": string,"created_at": string,"currency": string,"date": string,"description": string | null,"external_url": string | null,"fx_rate": number,"id": string,"merchant_id": string | null,"notes": string | null,"paid_by_id": string | null,"payment_method_id": string | null,"receipt_id": string | null,"source": Database["public"]['Enums']["txn_source"],"subcategory_id": string | null,"trip_id": string | null,"type": Database["public"]['Enums']["txn_type"],"updated_at": string,"user_id": string
+                    "amount": number,"created_at": string,"id": string,"person_id": string,"settled": boolean,"transaction_id": string,"user_id": string
                   }
                   Insert: {
-                    "amount": number,"base_amount"?: never,"category_checked"?: boolean,"category_id": string,"created_at"?: string,"currency"?: string,"date": string,"description"?: string | null,"external_url"?: string | null,"fx_rate"?: number,"id"?: string,"merchant_id"?: string | null,"notes"?: string | null,"paid_by_id"?: string | null,"payment_method_id"?: string | null,"receipt_id"?: string | null,"source"?: Database["public"]['Enums']["txn_source"],"subcategory_id"?: string | null,"trip_id"?: string | null,"type": Database["public"]['Enums']["txn_type"],"updated_at"?: string,"user_id"?: string
+                    "amount": number,"created_at"?: string,"id"?: string,"person_id": string,"settled"?: boolean,"transaction_id": string,"user_id"?: string
                   }
                   Update: {
-                    "amount"?: number,"base_amount"?: never,"category_checked"?: boolean,"category_id"?: string,"created_at"?: string,"currency"?: string,"date"?: string,"description"?: string | null,"external_url"?: string | null,"fx_rate"?: number,"id"?: string,"merchant_id"?: string | null,"notes"?: string | null,"paid_by_id"?: string | null,"payment_method_id"?: string | null,"receipt_id"?: string | null,"source"?: Database["public"]['Enums']["txn_source"],"subcategory_id"?: string | null,"trip_id"?: string | null,"type"?: Database["public"]['Enums']["txn_type"],"updated_at"?: string,"user_id"?: string
+                    "amount"?: number,"created_at"?: string,"id"?: string,"person_id"?: string,"settled"?: boolean,"transaction_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "transaction_splits_person_id_user_id_fkey"
+      columns: ["person_id","user_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "transaction_splits_transaction_id_user_id_fkey"
+      columns: ["transaction_id","user_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                },"transactions": {
+                  Row: {
+                    "amount": number,"base_amount": number | null,"category_checked": boolean,"category_id": string,"created_at": string,"currency": string,"date": string,"description": string | null,"external_url": string | null,"fx_rate": number,"id": string,"merchant_id": string | null,"my_share": number | null,"notes": string | null,"paid_by_id": string | null,"payment_method_id": string | null,"receipt_id": string | null,"share_base_amount": number | null,"source": Database["public"]['Enums']["txn_source"],"split_method": string | null,"subcategory_id": string | null,"trip_id": string | null,"type": Database["public"]['Enums']["txn_type"],"updated_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "amount": number,"base_amount"?: never,"category_checked"?: boolean,"category_id": string,"created_at"?: string,"currency"?: string,"date": string,"description"?: string | null,"external_url"?: string | null,"fx_rate"?: number,"id"?: string,"merchant_id"?: string | null,"my_share"?: number | null,"notes"?: string | null,"paid_by_id"?: string | null,"payment_method_id"?: string | null,"receipt_id"?: string | null,"share_base_amount"?: never,"source"?: Database["public"]['Enums']["txn_source"],"split_method"?: string | null,"subcategory_id"?: string | null,"trip_id"?: string | null,"type": Database["public"]['Enums']["txn_type"],"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"base_amount"?: never,"category_checked"?: boolean,"category_id"?: string,"created_at"?: string,"currency"?: string,"date"?: string,"description"?: string | null,"external_url"?: string | null,"fx_rate"?: number,"id"?: string,"merchant_id"?: string | null,"my_share"?: number | null,"notes"?: string | null,"paid_by_id"?: string | null,"payment_method_id"?: string | null,"receipt_id"?: string | null,"share_base_amount"?: never,"source"?: Database["public"]['Enums']["txn_source"],"split_method"?: string | null,"subcategory_id"?: string | null,"trip_id"?: string | null,"type"?: Database["public"]['Enums']["txn_type"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

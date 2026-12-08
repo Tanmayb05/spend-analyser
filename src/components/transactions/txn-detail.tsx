@@ -49,6 +49,37 @@ function useLast4(paymentId: string | null | undefined, enabled: boolean) {
   return value && value.id === paymentId ? value.last4 : null;
 }
 
+type SplitInfo = { id: string; amount: number; myShare: number; currency: string; people: { name: string; amount: number }[] };
+
+/** Who else shares this cost, read when the sheet opens. Null when the transaction isn't split. */
+function useSplit(txnId: string | null | undefined) {
+  const [value, setValue] = useState<SplitInfo | { id: string } | null>(null);
+  useEffect(() => {
+    if (!txnId) return;
+    let live = true;
+    (async () => {
+      const supabase = createClient();
+      const [{ data: t }, { data: rows }] = await Promise.all([
+        supabase.from("transactions").select("amount, my_share, currency").eq("id", txnId).maybeSingle(),
+        supabase.from("transaction_splits").select("amount, people(name)").eq("transaction_id", txnId).order("created_at"),
+      ]);
+      if (!live) return;
+      if (!t || t.my_share == null || !rows?.length) return setValue({ id: txnId });
+      setValue({
+        id: txnId,
+        amount: Number(t.amount),
+        myShare: Number(t.my_share),
+        currency: t.currency,
+        people: rows.map((r) => ({ name: (r.people as { name: string } | null)?.name ?? "Someone", amount: Number(r.amount) })),
+      });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [txnId]);
+  return value && value.id === txnId && "people" in value ? value : null;
+}
+
 /** Read-only view of one ledger row. "Edit" hands over to the transaction form. */
 export function TxnDetail({ row, onClose }: { row: LedgerRowWithLink | null; onClose: () => void }) {
   const app = useAppData();
@@ -58,6 +89,7 @@ export function TxnDetail({ row, onClose }: { row: LedgerRowWithLink | null; onC
   const pay = row?.payment_method_id ? app.maps.payment.get(row.payment_method_id) : null;
   const by = row?.paid_by_id ? app.maps.person.get(row.paid_by_id) : null;
   const income = row?.type === "income" || row?.type === "refund";
+  const split = useSplit(row?.type === "expense" ? row.txn_id : null);
   const foreign = row?.orig_currency && row.orig_currency !== app.currency;
   const title = row ? row.merchant_name || row.description || sub?.name || cat?.name || "Transaction" : "";
   const isCard = pay ? isCardKind(kindMeta(pay.kind).value) : false;
@@ -104,6 +136,18 @@ export function TxnDetail({ row, onClose }: { row: LedgerRowWithLink | null; onC
       });
     if (row.description) fields.push({ key: "desc", label: "Description", wide: row.description.length > WIDE_TEXT, node: row.description });
     if (foreign) fields.push({ key: "orig", label: "Original amount", node: formatMoney(Number(row.orig_amount), row.orig_currency!) });
+    if (split)
+      fields.push({
+        key: "split",
+        label: "Split",
+        wide: true,
+        node: (
+          <span>
+            Your share <span className="money">{formatMoney(split.myShare, split.currency)}</span> of <span className="money">{formatMoney(split.amount, split.currency)}</span>
+            <span className="text-muted"> · {split.people.map((p) => `${p.name} ${formatMoney(p.amount, split.currency)}`).join(", ")}</span>
+          </span>
+        ),
+      });
     if (row.installment_seq && row.txn_id)
       fields.push({
         key: "plan",

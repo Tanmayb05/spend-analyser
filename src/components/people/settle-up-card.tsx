@@ -69,7 +69,7 @@ export function SettleUpCard({ rows, youInitials, summary, basis }: { rows: Sett
           </ul>
         </>
       ) : (
-        <p className="py-6 text-center text-sm text-muted">Nobody else has paid for anything yet. Set Paid by on a transaction to someone else and the balance shows up here.</p>
+        <p className="py-6 text-center text-sm text-muted">Nothing shared yet. Split a cost with someone, or set Paid by to someone else, and the balance shows up here.</p>
       )}
     </Card>
   );

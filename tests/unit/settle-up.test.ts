@@ -66,3 +66,27 @@ describe("settleSentence", () => {
     expect(settleSentence("Sam", 0, "$0.00")).toBe("You and Sam are settled");
   });
 });
+
+describe("settleUp with splits", () => {
+  it("a split you paid: each person owes you their share", () => {
+    const r = settleUp([{ type: "expense", paid_by_id: "me", base_amount: 90, share_base_amount: 30, splits: [{ person_id: "sam", amount: 30 }, { person_id: "ria", amount: 30 }] }], people);
+    expect(r.youPaid).toBe(90);
+    expect(r.rows.find((x) => x.id === "sam")).toMatchObject({ lent: 30, fronted: 0, net: -30 });
+    expect(r.totalNet).toBe(-60);
+  });
+  it("a split someone else paid: you owe them only your share", () => {
+    const r = settleUp([{ type: "expense", paid_by_id: "sam", base_amount: 90, share_base_amount: 30, splits: [{ person_id: "ria", amount: 60 }] }], people);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ id: "sam", fronted: 30, net: 30 });
+  });
+  it("nets what they owe you against what you owe them", () => {
+    const r = settleUp(
+      [
+        { type: "expense", paid_by_id: null, base_amount: 50, share_base_amount: 25, splits: [{ person_id: "sam", amount: 25 }] },
+        { type: "expense", paid_by_id: "sam", base_amount: 40 },
+      ],
+      people,
+    );
+    expect(r.rows[0]).toMatchObject({ id: "sam", fronted: 40, lent: 25, net: 15 });
+  });
+});

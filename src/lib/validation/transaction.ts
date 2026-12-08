@@ -31,6 +31,26 @@ export const repeatSchema = z.object({
   count: z.coerce.number({ message: "Enter how many paychecks" }).int("Whole paychecks only").min(2, "At least 2 paychecks").max(MAX_BIWEEKLY, `At most ${MAX_BIWEEKLY} paychecks`),
 });
 
+/**
+ * Expense only: who else shares the cost and how much each owes (in the transaction's currency).
+ * A share names an existing person (person_id) or a new one (name; saved to People). Your share is what's left.
+ */
+export const splitSchema = z.object({
+  method: z.enum(["equal", "amount", "percent"]),
+  shares: z
+    .array(
+      z
+        .object({
+          person_id: optUuid,
+          name: z.string().trim().max(60, "Name is too long").optional().default(""),
+          amount: z.coerce.number({ message: "Enter a share" }).min(0, "Shares can't be negative").max(1e11),
+        })
+        .refine((s) => Boolean(s.person_id || s.name), { message: "Pick a person" }),
+    )
+    .min(1, "Add who you split it with")
+    .max(30),
+});
+
 export const transactionSchema = z
   .object({
   id: optUuid,
@@ -46,17 +66,25 @@ export const transactionSchema = z
   fx_rate: z.coerce.number().positive().nullable().optional(),
   payment_method_id: optUuid,
   paid_by_id: optUuid,
+  /** a payer who isn't in People yet (typed in the split); saved as a new person */
+  paid_by_name: z.string().trim().max(60).optional().default(""),
   trip_id: optUuid,
   receipt_id: optUuid,
   notes: z.string().trim().max(2000).optional().default(""),
   source: z.enum(["manual", "text", "receipt", "voice", "import"]).optional().default("manual"),
   plan: planSchema.nullable().optional().default(null),
   repeat: repeatSchema.nullable().optional().default(null),
+  split: splitSchema.nullable().optional().default(null),
   /** new expense that buys a wishlist item: the item is marked bought after the save */
   wish_id: optUuid,
   })
   .superRefine((v, ctx) => {
     if (v.wish_id && (v.id || v.type !== "expense")) ctx.addIssue({ code: "custom", path: ["wish_id"], message: "Only a new expense can buy a wishlist item" });
+    if (v.split) {
+      if (v.type !== "expense") ctx.addIssue({ code: "custom", path: ["split"], message: "Only expenses can be split" });
+      const others = v.split.shares.reduce((s, x) => s + Math.round(x.amount * 100), 0);
+      if (others > Math.round(v.amount * 100)) ctx.addIssue({ code: "custom", path: ["split"], message: "Shares add up to more than the amount" });
+    }
     if (!v.repeat) return;
     if (v.type !== "income") ctx.addIssue({ code: "custom", path: ["repeat"], message: "Only income can repeat" });
     else if (v.id) ctx.addIssue({ code: "custom", path: ["repeat"], message: "Repeats apply to new transactions only" });
