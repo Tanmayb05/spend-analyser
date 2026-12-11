@@ -1,14 +1,13 @@
 ===========================
 
 8. [done] Create a system for Scanning the Receipts and somehow adding the data to new transactions or existing transactions
-
 9. [done] Add Voice transactions better it. Add Whispr Flo integration
 
 10. Credit Score api.
 
 11. [done] Light mode in beige.
 
-12. Improve Insights Page
+12. Improve Insights Page:
 
 13. [done] AI First Inputs. Improve the Input transactions.
 
@@ -17,6 +16,11 @@
 15. how does RAG work?
 
 16. [done] Each trip should have a unique trip card. The background should be different. Should feel like a card
+17. [done] Add Items to be bought, like a wishlist in Items Page as a tab. Add something to keep it as a wishlist and also if the user wants to plan to buy some items then how would the user do that.
+18. [done] Also Create groups for the wishlist. So even the grocery items can be addded in here. Or create a new tab for this.
 
-17. Add Items to be bought, like a wishlist in Items Page as a tab. Add something to keep it as a wishlist and also if the user wants to plan to buy some items then how would the user do that.
-18. Also Create groups for the wishlist. So even the grocery items can be addded in here. Or create a new tab for this.
+19a. [done] Trips, revert back the stamped trip UI to the normal Trip Cards with a Completed Stamp.
+19b. [done] Transactions -> Plans: "How much is still to come?" to be set the size fixed and not to be changed with Active. Finished not required here.
+19c. [done] Insights -> Categories: Spending more on, Spending less on, About the same. Make it same as Budgets Meters.
+Change Budget Meters as well. it should show the total value on the meter, not percentage. should show the percentage when hovered. the colours should be on scale of 5 (Low to High and Overflow) (Green to Yellow to Red)
+19d. [done] Insights -> Categories: What is 3month, last month, last year?
