@@ -1,5 +1,5 @@
 import type { LedgerRow } from "@/lib/data/types";
-import { addMonths, daysInMonth, formatMonth, monthStart, parseISO, type ISODate } from "@/lib/dates";
+import { addMonths, daysInMonth, formatMonth, formatMonthYearShort, monthStart, parseISO, type ISODate } from "@/lib/dates";
 import { round2 } from "@/lib/utils";
 import { budgetStatus, type BudgetStatus, type ResolvedBudget } from "./budgets";
 import { byCategory, countable, totalsFor } from "./summary";
@@ -27,6 +27,28 @@ function baseMonths(month: ISODate, vs: CompareBase): ISODate[] {
   return vs === "prev" ? [addMonths(m, -1)] : vs === "year" ? [addMonths(m, -12)] : [1, 2, 3].map((i) => addMonths(m, -i));
 }
 
+/**
+ * Day of the month the comparison stops at. When the month being viewed is the current one only part of it has happened,
+ * so each baseline month is cut to the same days (1 to today's day); a past month is compared whole (null).
+ */
+export function compareCutoffDay(month: ISODate, today: ISODate): number | null {
+  return monthStart(month) === monthStart(today) ? Number(today.slice(8, 10)) : null;
+}
+
+/** Rows dated on or before `day` of their month; every row when `day` is null. A short month just counts whole. */
+function upToDay(rows: LedgerRow[], day: number | null): LedgerRow[] {
+  return day == null ? rows : rows.filter((r) => Number(r.entry_date.slice(8, 10)) <= day);
+}
+
+/** The months behind the baseline in words: "Sep – Nov 2026", "Nov 2026", "Dec 2025" (years shown when they differ). */
+export function compareRange(month: ISODate, vs: CompareBase): string {
+  const months = baseMonths(month, vs);
+  const first = months.at(-1)!;
+  const last = months[0];
+  if (first === last) return formatMonthYearShort(first);
+  return first.slice(0, 4) === last.slice(0, 4) ? `${formatMonth(first, "short")} – ${formatMonthYearShort(last)}` : `${formatMonthYearShort(first)} – ${formatMonthYearShort(last)}`;
+}
+
 /** Short wording for the baseline: "vs usual", "vs last month", "vs Oct 2025". */
 export function compareLabel(month: ISODate, vs: CompareBase): string {
   return vs === "avg" ? "usual" : vs === "prev" ? "last month" : formatMonth(addMonths(monthStart(month), -12));
@@ -40,10 +62,11 @@ export type CompareTotals = {
 
 const rel = (now: number, base: number) => (base ? (now - base) / Math.abs(base) : null);
 
-/** Spent, income and saved for a month against its baseline (an average when the baseline spans several months). */
+/** Spent, income and saved for a month against its baseline (an average when the baseline spans several months), cut to the same days when the month is the current one. */
 export function compareTotals(rows: LedgerRow[], month: ISODate, today: ISODate, vs: CompareBase): CompareTotals {
   const cur = totalsFor(rows, month, today);
-  const months = baseMonths(month, vs).map((m) => totalsFor(rows, m, today));
+  const baseRows = upToDay(rows, compareCutoffDay(month, today));
+  const months = baseMonths(month, vs).map((m) => totalsFor(baseRows, m, today));
   const avg = (pick: (t: (typeof months)[number]) => number) => round2(months.reduce((a, t) => a + pick(t), 0) / months.length);
   const base = { spent: avg((t) => t.spent), income: avg((t) => t.income), saved: avg((t) => t.net) };
   return {
@@ -58,7 +81,7 @@ export function compareTotals(rows: LedgerRow[], month: ISODate, today: ISODate,
 export type CategoryMover = {
   categoryId: string;
   spent: number;
-  /** the baseline level: average of the compared months (months with no spend count as 0) */
+  /** the baseline level: average of the compared months (months with no spend count as 0), cut to the same days in the current month */
   base: number;
   /** spent vs base; null when there is nothing to compare with */
   change: number | null;
@@ -76,7 +99,8 @@ export function categoryMovers(rows: LedgerRow[], month: ISODate, today: ISODate
   const m = monthStart(month);
   const now = byCategory(rows, m, today);
   const months = baseMonths(m, vs);
-  const prior = months.map((x) => byCategory(rows, x, today));
+  const baseRows = upToDay(rows, compareCutoffDay(m, today));
+  const prior = months.map((x) => byCategory(baseRows, x, today));
   const trail = Array.from({ length: HISTORY_MONTHS }, (_, i) => (i === HISTORY_MONTHS - 1 ? now : byCategory(rows, addMonths(m, i - (HISTORY_MONTHS - 1)), today)));
   const ids = new Set([...now.map((c) => c.categoryId), ...prior.flat().map((c) => c.categoryId)]);
   const out: CategoryMover[] = [];

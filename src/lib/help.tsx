@@ -48,7 +48,7 @@ export const HELP = {
         month you choose, and can be spread over months. <b>Each expense</b>: every trip expense counts in its own category.
       </p>
       <p>
-        Trips that have ended show as stamps under “Visited”. Press and drag a stamp up or down to spin it like a fridge magnet; a harder flick spins it longer. On a phone, hold it for a moment first so swiping still scrolls the page. Tap or click to open the trip.
+        Trips that have ended move under “Visited” and carry a Completed stamp. Tap or click a card to open the trip.
       </p>
     </>
   ),
@@ -213,7 +213,7 @@ export const HELP = {
   ),
   categoryMovers: (
     <p>
-      Pick what to compare with: the 3-month average (“usual”), last month, or the same month last year. The first card says in one sentence whether you are spending more or less, and shows this month&apos;s total as a dark bar over the comparison in grey. “Spending more on” and “Spending less on” list the categories that changed most: the coloured bar is this month, the grey bar under it is the comparison, and the figure is the difference. A percent only appears when the comparison is at least 20, and “new” means nothing was spent there before. Changes under 10, or under 5%, go in “About the same”. Budgets have their own gauges above. Tap a row to see its transactions.
+      Pick what to compare with: the average of the 3 months before, the previous month, or the same month last year. The line beside the switch names those months. While a month is still in progress it is compared day for day: on the 10th, only days 1 to 10 of each earlier month count, so a half-finished month isn&apos;t set against whole ones. The first card says in one sentence whether you are spending more or less, and shows this month&apos;s total as a dark bar over the comparison in grey. “Spending more on”, “Spending less on” and “About the same” share one card: the More, Less and Same switch picks which set shows, and the number on each option is how many categories are in it. Each category is a meter: the tube is the comparison, the fill is this month, and the figure above is what you spent. Hover a meter for this month as a percent of the comparison; the line under the name is the difference, and “new” means nothing was spent there before. The colour runs green under 50%, yellow-green to 75%, yellow to 90%, orange to 100% and red past it. Changes under 10, or under 5%, go in “About the same”. Budgets use the same meters, with the budget as the tube. Tap a meter to see its transactions.
     </p>
   ),
   merchantsInsight: (

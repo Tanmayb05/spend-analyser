@@ -1,5 +1,5 @@
 import { monogram } from "@/lib/monogram";
-import { hashString } from "@/lib/trip-stamp";
+import { hashString } from "@/lib/trips";
 import { round2 } from "@/lib/utils";
 
 /**

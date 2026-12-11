@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetStatus, budgetTotals, budgetsForMonth, resolveBudget } from "@/lib/analytics/budgets";
+import { budgetStatus, budgetTotals, budgetsForMonth, meterBand, resolveBudget } from "@/lib/analytics/budgets";
 import type { Budget, Category } from "@/lib/data/types";
 
 const b = (category_id: string, effective_month: string, amount: number) => ({ id: effective_month, user_id: "u", category_id, effective_month, amount }) as Budget;
@@ -27,5 +27,23 @@ describe("budget carry-forward", () => {
     expect(budgetStatus(101, 100)).toBe("over");
     expect(budgetStatus(0, 0)).toBe("none");
     expect(budgetStatus(5, 0)).toBe("over");
+  });
+});
+
+describe("meterBand", () => {
+  it("steps green to red at 50%, 75%, 90% and 100%", () => {
+    expect(meterBand(0, 100)).toBe(1);
+    expect(meterBand(49.99, 100)).toBe(1);
+    expect(meterBand(50, 100)).toBe(2);
+    expect(meterBand(74, 100)).toBe(2);
+    expect(meterBand(75, 100)).toBe(3);
+    expect(meterBand(89, 100)).toBe(3);
+    expect(meterBand(90, 100)).toBe(4);
+    expect(meterBand(100, 100)).toBe(4);
+    expect(meterBand(100.01, 100)).toBe(5);
+  });
+  it("treats spend against nothing as overflow, nothing against nothing as low", () => {
+    expect(meterBand(5, 0)).toBe(5);
+    expect(meterBand(0, 0)).toBe(1);
   });
 });

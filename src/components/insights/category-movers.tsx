@@ -1,35 +1,22 @@
-import Link from "next/link";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Meter, MeterGrid } from "@/components/ui/meter";
+import { MoverSwitch } from "@/components/insights/mover-switch";
 import { formatMoney, formatPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { barMax, deltaOf, showsPercent, splitMovers, STEADY_BELOW, STEADY_PCT, thanPhrase } from "@/lib/analytics/movers";
+import { barMax, deltaOf, splitMovers, STEADY_BELOW, STEADY_PCT, thanPhrase } from "@/lib/analytics/movers";
 import type { CategoryMover } from "@/lib/analytics/insight-views";
 import type { ReactNode } from "react";
 
 /** `planned`: wishlist amount pencilled in for the month (status then counts spent + planned). */
 export type MoverView = CategoryMover & { name: string; color: string; href: string; planned?: number };
 
-/** Rows shown in each list before the rest fold away. */
-const SHOWN = 5;
-
-/** Two short bars on one scale: this month on top, the comparison (usual, last month...) in grey underneath. */
-function PairBars({ now, base, max, tone }: { now: number; base: number; max: number; tone: "more" | "less" }) {
-  return (
-    <span className="flex flex-col gap-1" aria-hidden>
-      <span className="block h-2 overflow-hidden rounded-sm bg-transparent">
-        <span className={cn("block h-full rounded-sm", tone === "more" ? "bg-warn" : "bg-good")} style={{ width: `${Math.max(1, (now / max) * 100)}%` }} />
-      </span>
-      <span className="block h-2 overflow-hidden rounded-sm">
-        <span className="block h-full rounded-sm bg-surface-3" style={{ width: `${Math.max(1, (base / max) * 100)}%` }} />
-      </span>
-    </span>
-  );
-}
+/** Meters shown in each card before the rest fold away. */
+const SHOWN = 10;
 
 /**
  * Plain-language view of what changed against a baseline: one sentence and two bars for the total, then
- * "Spending more on" and "Spending less on", each category as this month's bar over the comparison bar.
- * Categories that barely changed get their own card.
+ * "Spending more on", "Spending less on" and "About the same" as upright meters in one card with a switch, like the budget meters: the tube is the
+ * comparison amount, the fill is this month. Hover shows this month as a percent of the comparison.
  */
 export function CategoryMovers({ items, currency, info, baseLabel }: { items: MoverView[]; currency: string; info?: ReactNode; baseLabel: string }) {
   const money = (n: number) => formatMoney(n, currency, { whole: true });
@@ -57,44 +44,36 @@ export function CategoryMovers({ items, currency, info, baseLabel }: { items: Mo
   const more = moved.filter((c) => deltaOf(c) > 0);
   const less = moved.filter((c) => deltaOf(c) < 0);
 
-  const list = (rows: MoverView[], tone: "more" | "less") => {
-    const max = barMax(rows.flatMap((c) => [c.spent, c.base]));
-    const row = (c: MoverView) => {
-      const d = deltaOf(c);
-      return (
-        <li key={c.categoryId}>
-          <Link href={c.href} className="grid grid-cols-[5.5rem_minmax(0,1fr)_7rem] items-center gap-3 py-3 first:pt-0 last:pb-0 sm:grid-cols-[9rem_minmax(0,1fr)_8rem]">
-            <span className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
-              <span className="truncate">{c.name}</span>
-            </span>
-            <PairBars now={c.spent} base={c.base} max={max} tone={tone} />
-            <span className="whitespace-nowrap text-right">
-              <span className={cn("money text-sm", tone === "more" ? "text-warn" : "text-good")}>{d > 0 ? "+" : "−"}{money(Math.abs(d))}</span>
-              <span className="ml-2 text-xs text-muted">{c.base <= 0 ? "new" : showsPercent(c) ? formatPercent(Math.abs(c.change!)) : ""}</span>
-            </span>
-          </Link>
-        </li>
-      );
-    };
+  const meter = (c: MoverView) => {
+    const d = deltaOf(c);
+    const pct = c.base > 0 ? `${Math.round((c.spent / c.base) * 100)}%` : "New";
     return (
-      <>
-        <ul className="divide-y divide-border">{rows.slice(0, SHOWN).map(row)}</ul>
-        {rows.length > SHOWN ? (
-          <details className="mt-4 border-t border-border pt-3">
-            <summary className="cursor-pointer text-sm text-muted transition-colors duration-(--dur-fast) hover:text-text">{rows.length - SHOWN} more</summary>
-            <ul className="mt-3 divide-y divide-border">{rows.slice(SHOWN).map(row)}</ul>
-          </details>
-        ) : null}
-      </>
+      <li key={c.categoryId}>
+        <Meter
+          href={c.href}
+          name={c.name}
+          color={c.color}
+          value={c.spent}
+          max={c.base}
+          figure={money(c.spent)}
+          hoverFigure={pct}
+          label={`${c.name}: ${money(c.spent)} this month, ${c.base > 0 ? `${pct} of ${money(c.base)} ${baseLabel}` : `nothing ${baseLabel}`}`}
+          note={c.base <= 0 ? "new" : `${d > 0 ? "+" : d < 0 ? "−" : ""}${money(Math.abs(d))}`}
+        />
+      </li>
     );
   };
 
-  const key = (tone: "more" | "less") => (
-    <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-      <span className="flex items-center gap-1.5"><span className={cn("h-2 w-4 rounded-sm", tone === "more" ? "bg-warn" : "bg-good")} aria-hidden />This month</span>
-      <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-surface-3 ring-1 ring-inset ring-border" aria-hidden />{baseName}</span>
-    </span>
+  const meters = (rows: MoverView[]) => (
+    <>
+      <MeterGrid>{rows.slice(0, SHOWN).map(meter)}</MeterGrid>
+      {rows.length > SHOWN ? (
+        <details className="mt-4 border-t border-border pt-3">
+          <summary className="cursor-pointer text-sm text-muted transition-colors duration-(--dur-fast) hover:text-text">{rows.length - SHOWN} more</summary>
+          <MeterGrid className="mt-4">{rows.slice(SHOWN).map(meter)}</MeterGrid>
+        </details>
+      ) : null}
+    </>
   );
 
   return (
@@ -118,40 +97,13 @@ export function CategoryMovers({ items, currency, info, baseLabel }: { items: Mo
         </div>
       </Card>
 
-      {more.length ? (
-        <Card>
-          <CardHeader title="Spending more on" subtitle={`Categories that are higher ${thanPhrase(baseLabel)}`} />
-          <div className="mb-4">{key("more")}</div>
-          {list(more, "more")}
-        </Card>
-      ) : null}
-
-      {less.length ? (
-        <Card>
-          <CardHeader title="Spending less on" subtitle={`Categories that are lower ${thanPhrase(baseLabel)}`} />
-          <div className="mb-4">{key("less")}</div>
-          {list(less, "less")}
-        </Card>
-      ) : null}
-
-      {steady.length ? (
-        <Card>
-          <CardHeader title="About the same" subtitle={`Within ${money(STEADY_BELOW)} or ${formatPercent(STEADY_PCT)} of ${baseLabel}`} />
-          <ul className="divide-y divide-border">
-            {steady.map((c) => (
-              <li key={c.categoryId}>
-                <Link href={c.href} className="flex items-baseline justify-between gap-3 py-2.5 text-sm first:pt-0 last:pb-0">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
-                    <span className="truncate">{c.name}</span>
-                  </span>
-                  <span className="money shrink-0">{money(c.spent)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      <MoverSwitch
+        panels={[
+          { key: "more", title: "Spending more on", short: "More", subtitle: `Categories that are higher ${thanPhrase(baseLabel)}`, count: more.length, content: meters(more) },
+          { key: "less", title: "Spending less on", short: "Less", subtitle: `Categories that are lower ${thanPhrase(baseLabel)}`, count: less.length, content: meters(less) },
+          { key: "same", title: "About the same", short: "Same", subtitle: `Within ${money(STEADY_BELOW)} or ${formatPercent(STEADY_PCT)} of ${baseLabel}`, count: steady.length, content: meters(steady) },
+        ]}
+      />
     </>
   );
 }

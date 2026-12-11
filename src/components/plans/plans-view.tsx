@@ -86,21 +86,18 @@ export async function PlansView() {
               { label: "Active plans", value: String(active.length) },
               { label: "Remaining", value: <MoneyFlow value={remaining} currency={currency} whole />, money: true },
               { label: "Next month", value: <MoneyFlow value={nextMonth} currency={currency} whole />, money: true },
-              { label: "Finished", value: String(finished.length) },
             ]}
           />
 
-          <section className="mt-4 grid gap-4 xl:grid-cols-[1fr_1fr]">
-            <Card className="flex min-w-0 flex-col">
+          {/* items-start: the chart card keeps its own height however long the Active list grows */}
+          <section className="mt-4 grid items-start gap-4 xl:grid-cols-[1fr_1fr]">
+            <Card className="min-w-0 xl:sticky xl:top-4">
               <CardHeader
                 title="How much is still to come?"
                 subtitle="Monthly parts and installments over the next 12 months"
                 info={HELP.plansCommitted}
               />
-              {/* flex-1 wrapper: the chart fills the card's spare height instead of overflowing it (TrendBars is h-full) */}
-              <div className="min-h-0 flex-1">
-                <TrendBars data={outlook} selected={months[0]} currency={currency} aLabel="Lands" aColor={ACCENT} height={180} />
-              </div>
+              <TrendBars data={outlook} selected={months[0]} currency={currency} aLabel="Lands" aColor={ACCENT} height={180} />
               <Insight>
                 {peak && peak.a > 0
                   ? `Heaviest month: ${formatMonth(peak.month)} at ${formatMoney(peak.a, currency, { whole: true })}.${freeBy > 0 ? ` From ${formatMonth(months[freeBy])} nothing is committed yet.` : ""}`

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Users, Wallet } from "lucide-react";
+import { CalendarDays, Check, Users, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { MODE_COPY } from "@/lib/trip-modes";
 import { formatDay } from "@/lib/dates";
@@ -16,6 +16,8 @@ type Props = {
   end: string | null;
   /** Resolved image URL: the hotlinked stock photo or a signed URL for an upload. */
   coverSrc: string | null;
+  /** The trip's end date has passed: a "Completed" stamp sits over the tear line. */
+  completed?: boolean;
 };
 
 /** Half-circle cut into the card edge at the tear line. Painted in the page colour, clipped to the inside half. */
@@ -28,7 +30,7 @@ function Notch({ side }: { side: "left" | "right" }) {
   );
 }
 
-export function TripCard({ trip: t, currency, spent, count, days, start, end, coverSrc }: Props) {
+export function TripCard({ trip: t, currency, spent, count, days, start, end, coverSrc, completed = false }: Props) {
   const budget = t.budget ? Number(t.budget) : null;
   const ratio = budget ? spent / budget : null;
   const photo = Boolean(coverSrc);
@@ -52,7 +54,7 @@ export function TripCard({ trip: t, currency, spent, count, days, start, end, co
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0 truncate text-lg font-medium">
               {/* stretched link: the ::after covers the whole pass, credit links sit above it */}
-              <Link href={`/trips/${t.id}`} data-card-link data-nav-item className="after:absolute after:inset-0 after:rounded-card after:content-['']">{t.name}</Link>
+              <Link href={`/trips/${t.id}`} data-card-link data-nav-item className="after:absolute after:inset-0 after:rounded-card after:content-['']">{t.name}{completed ? <span className="sr-only">, completed</span> : null}</Link>
             </p>
             {photo ? (
               <span className="inline-flex shrink-0 items-center rounded-full bg-on-photo-chip px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-white/25">{mode}</span>
@@ -86,6 +88,15 @@ export function TripCard({ trip: t, currency, spent, count, days, start, end, co
         <Notch side="left" />
         <Notch side="right" />
         <div className="mx-6 border-t border-dashed border-border" />
+        {completed ? (
+          // rubber stamp across the tear (same double-ruled box as the wishlist stamps), on the card surface so it reads over a photo too
+          <span className="pointer-events-none absolute right-6 top-0 -translate-y-1/2 -rotate-6 rounded-inset border-2 border-current bg-surface p-px text-good">
+            <span className="flex items-center gap-1 whitespace-nowrap rounded-[calc(var(--radius-inset)-3px)] border border-current px-2 py-0.5 text-sm font-medium">
+              <Check size={16} aria-hidden />
+              Completed
+            </span>
+          </span>
+        ) : null}
       </div>
 
       {/* bottom half: the stub, on the plain surface so figures stay easy to read */}

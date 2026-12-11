@@ -41,6 +41,13 @@
   --warn: light-dark(#8c5d00, #e0aa3a);
   --bad: light-dark(#bc3434, #ec6f6d);
 
+  /* meter scale, 5 steps from low to overflow: green, yellow-green, yellow, orange, red. Fills only, never text */
+  --meter-1: var(--good);
+  --meter-3: light-dark(#c29400, #e3c13f);
+  --meter-2: color-mix(in oklab, var(--meter-1), var(--meter-3));
+  --meter-4: light-dark(#d2691e, #ee8c48);
+  --meter-5: var(--bad);
+
   /* text on a photo (trip cards): flat scrim, same idea as the dialog scrim; fixed white in both themes */
   --scrim: rgb(0 0 0 / 0.7);
   --on-photo: #ffffff;
@@ -137,6 +144,11 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
+  --color-meter-1: var(--meter-1);
+  --color-meter-2: var(--meter-2);
+  --color-meter-3: var(--meter-3);
+  --color-meter-4: var(--meter-4);
+  --color-meter-5: var(--meter-5);
   --color-scrim: var(--scrim);
   --color-on-photo: var(--on-photo);
   --color-on-photo-muted: var(--on-photo-muted);

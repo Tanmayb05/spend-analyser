@@ -47,3 +47,23 @@ export function budgetStatus(spent: number, budget: number): BudgetStatus {
   if (r >= 0.8) return "near";
   return "ok";
 }
+
+/** Step on the 5-colour meter scale: 1 green, 2 yellow-green, 3 yellow, 4 orange, 5 red (overflow). */
+export type MeterBand = 1 | 2 | 3 | 4 | 5;
+
+/** Upper ratio bounds for bands 1 to 4: under 50%, under 75%, under 90%, up to 100%. Above 100% is band 5. */
+export const METER_BOUNDS = [0.5, 0.75, 0.9, 1] as const;
+
+/**
+ * Band for how full a meter is: `value / max`. Something against nothing (max 0, value above 0) is overflow;
+ * nothing against nothing is band 1.
+ */
+export function meterBand(value: number, max: number): MeterBand {
+  if (!(max > 0)) return value > 0 ? 5 : 1;
+  const r = value / max;
+  if (r < METER_BOUNDS[0]) return 1;
+  if (r < METER_BOUNDS[1]) return 2;
+  if (r < METER_BOUNDS[2]) return 3;
+  if (r <= METER_BOUNDS[3]) return 4;
+  return 5;
+}

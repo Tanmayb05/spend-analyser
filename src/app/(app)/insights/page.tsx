@@ -33,7 +33,7 @@ import { buildCashFlow } from "@/lib/analytics/sankey";
 import { CompareSwitch } from "@/components/insights/compare-switch";
 import { StatStrip } from "@/components/cards/stat-strip";
 import { MoneyFlow } from "@/components/ui/money-flow";
-import { categoryMovers, compareLabel, compareTotals, forecastMonth, merchantRows, parseCompareBase, recurringCharges, spendingRhythm } from "@/lib/analytics/insight-views";
+import { categoryMovers, compareCutoffDay, compareLabel, compareRange, compareTotals, forecastMonth, merchantRows, parseCompareBase, recurringCharges, spendingRhythm } from "@/lib/analytics/insight-views";
 import { formatPercent } from "@/lib/money";
 import { HELP } from "@/lib/help";
 
@@ -122,6 +122,9 @@ export default async function InsightsPage({ searchParams }: PageProps<"/insight
     href: txnHref({ cat: c.categoryId }),
   }));
   const baseLabel = compareLabel(month, vs);
+  const cutoff = compareCutoffDay(month, ref.today);
+  // spell out which months the switch means, and that a month in progress is matched day for day
+  const compareCaption = `Compared with ${vs === "avg" ? `the average of ${compareRange(month, vs)}` : compareRange(month, vs)}${cutoff ? `, days 1–${cutoff}${vs === "avg" ? " of each" : ""}` : ""}`;
   const cmp = tab === "categories" ? compareTotals(rows, month, ref.today, vs) : null;
   const diff = (c: number | null, goodWhenDown: boolean) => {
     if (c == null) return { note: `No ${baseLabel === "usual" ? "history" : baseLabel} to compare with` } as const;
@@ -159,7 +162,12 @@ export default async function InsightsPage({ searchParams }: PageProps<"/insight
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <PeriodPicker view="month" month={month} year={Number(month.slice(0, 4))} today={ref.today} monthOnly />
-        {tab === "categories" ? <CompareSwitch value={vs} /> : null}
+        {tab === "categories" ? (
+          <>
+            <CompareSwitch value={vs} />
+            <span className="text-sm text-muted">{compareCaption}</span>
+          </>
+        ) : null}
         {tab === "ai" ? (
           <div className="inline-flex rounded-control border border-border bg-surface-2 p-1">
             {(["month", "quarter", "year"] as const).map((sc) => (

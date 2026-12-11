@@ -15,9 +15,9 @@ export function CompareSwitch({ value }: { value: CompareBase }) {
       value={value}
       onChange={(v) => go({ vs: v === "avg" ? null : v })}
       options={[
-        { value: "avg", label: <Label full="3-month average" short="3-mo avg" /> },
-        { value: "prev", label: <Label full="Last month" short="Last mo" /> },
-        { value: "year", label: <Label full="Last year" short="Last yr" /> },
+        { value: "avg", label: <Label full="Avg of last 3 months" short="3-mo avg" /> },
+        { value: "prev", label: <Label full="Previous month" short="Prev mo" /> },
+        { value: "year", label: <Label full="Same month last year" short="Last yr" /> },
       ]}
     />
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryMovers, compareLabel, compareTotals, cumulativeSpend, forecastMonth, merchantRows, parseCompareBase, recurringCharges, spendingRhythm } from "@/lib/analytics/insight-views";
+import { categoryMovers, compareCutoffDay, compareLabel, compareRange, compareTotals, cumulativeSpend, forecastMonth, merchantRows, parseCompareBase, recurringCharges, spendingRhythm } from "@/lib/analytics/insight-views";
 import { row } from "./fixtures";
 
 const TODAY = "2026-10-15";
@@ -154,5 +154,31 @@ describe("forecast", () => {
   it("running total by day", () => {
     const r = [row({ entry_date: "2026-10-02", amount: 10 }), row({ entry_date: "2026-10-02", amount: 5 }), row({ entry_date: "2026-10-04", amount: 20 }), row({ entry_date: "2026-10-09", amount: 99 })];
     expect(cumulativeSpend(r, "2026-10-01", 4)).toEqual([0, 15, 15, 35]);
+  });
+});
+
+describe("same-days comparison", () => {
+  it("cuts the baseline to today's day only when viewing the current month", () => {
+    expect(compareCutoffDay("2026-10-01", "2026-10-15")).toBe(15);
+    expect(compareCutoffDay("2026-09-01", "2026-10-15")).toBeNull();
+  });
+  it("leaves out baseline spending after the cutoff day", () => {
+    const data = [
+      row({ entry_date: "2026-09-05", amount: 40 }),
+      row({ entry_date: "2026-09-25", amount: 60 }),
+      row({ entry_date: "2026-10-03", amount: 30 }),
+    ];
+    const now = categoryMovers(data, "2026-10-01", "2026-10-10", new Map(), "prev").find((c) => c.categoryId === "groceries")!;
+    expect(now).toMatchObject({ spent: 30, base: 40 });
+    expect(compareTotals(data, "2026-10-01", "2026-10-10", "prev").spent.base).toBe(40);
+    // a past month is compared whole
+    const past = categoryMovers(data, "2026-10-01", "2026-11-02", new Map(), "prev").find((c) => c.categoryId === "groceries")!;
+    expect(past.base).toBe(100);
+  });
+  it("names the baseline months", () => {
+    expect(compareRange("2026-12-01", "avg")).toBe("Sep – Nov 2026");
+    expect(compareRange("2026-02-01", "avg")).toBe("Nov 2025 – Jan 2026");
+    expect(compareRange("2026-12-01", "prev")).toBe("Nov 2026");
+    expect(compareRange("2026-12-01", "year")).toBe("Dec 2025");
   });
 });

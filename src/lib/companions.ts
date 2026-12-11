@@ -1,5 +1,5 @@
 import { monogram } from "@/lib/monogram";
-import { hashString } from "@/lib/trip-stamp";
+import { hashString } from "@/lib/trips";
 
 export type Companion = { name: string; initials: string; /** chart token number 1..8 */ color: number };
 
