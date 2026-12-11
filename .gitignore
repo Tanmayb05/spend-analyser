@@ -54,3 +54,5 @@ sample_UI.png
 
 # receipt eval set: real personal receipts + labels, never commit
 /evals/
+
+docs/assets/*.pdf
