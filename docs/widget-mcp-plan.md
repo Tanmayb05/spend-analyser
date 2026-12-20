@@ -96,6 +96,7 @@ What changed from the design above:
 Open items:
 - **Auth API is not fenced.** An OAuth token can call `PUT /auth/v1/user` (200 locally), so a connected app could change the account's password. The database guard can't cover the Auth server. Options: turn on `secure_password_change` (check it doesn't break Settings, Security password change), or ask Supabase whether OAuth-client tokens can be refused on `/user`. Decide before going live.
   - 2026-12-20: hosted `secure_password_change` left off. It only asks for reauthentication when the session is over 24 hours old, and a fresh connector grant is under that, so it adds little; it would also break Settings, Security password change for older sessions. "Require current password" would break that page outright (it doesn't send the current password). Follow-up: send the current password from Settings, then turn on "Require current password".
+  - 2026-12-20: Settings, Security now asks for the current password. The server action checks it and also sends it as `current_password`. GoTrue skips the check for recovery sessions, so reset links still work. Remaining step: turn on "Require current password" in the hosted dashboard after this ships.
 - The 2026-07-28 MCP spec prefers Client ID Metadata Documents (CIMD) over dynamic registration. Supabase's metadata doesn't advertise CIMD, so Claude must fall back to dynamic registration. Confirm in phase 4.
 - Caps (5000, 20/min, 100/day, 31 days) are the proposed defaults, hard-coded in the SQL function and the zod schema.
 

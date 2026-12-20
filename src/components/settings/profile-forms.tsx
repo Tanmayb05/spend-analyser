@@ -36,6 +36,7 @@ export function ProfileForms({ name, email }: { name: string; email: string }) {
 }
 
 export function PasswordForm() {
+  const [o, setO] = useState("");
   const [p, setP] = useState("");
   const [c, setC] = useState("");
   const a = useAction();
@@ -46,9 +47,12 @@ export function PasswordForm() {
         className="space-y-3"
         onSubmit={(ev) => {
           ev.preventDefault();
-          a.run(() => changePassword(p, c), () => { setP(""); setC(""); });
+          a.run(() => changePassword(o, p, c), () => { setO(""); setP(""); setC(""); });
         }}
       >
+        <Field label="Current password" htmlFor="op">
+          <Input id="op" type="password" value={o} onChange={(x) => setO(x.target.value)} autoComplete="current-password" />
+        </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="New password" htmlFor="np">
             <Input id="np" type="password" value={p} onChange={(x) => setP(x.target.value)} autoComplete="new-password" />
@@ -57,7 +61,7 @@ export function PasswordForm() {
             <Input id="cp" type="password" value={c} onChange={(x) => setC(x.target.value)} autoComplete="new-password" />
           </Field>
         </div>
-        <Button type="submit" disabled={a.pending || !p}>Update password</Button>
+        <Button type="submit" disabled={a.pending || !o || !p}>Update password</Button>
       </form>
     </Card>
   );

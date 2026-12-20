@@ -50,13 +50,23 @@ export async function updateEmail(email: string): Promise<Result> {
   return error ? fail(error) : { ok: true, message: "Check both inboxes to confirm the change." };
 }
 
-export async function changePassword(password: string, confirm: string): Promise<Result> {
+/**
+ * Needs the current password. Checked here, and also sent to Supabase Auth so the
+ * hosted "Require current password" setting can be on (it stops a connected app's
+ * token from changing the password through the Auth API).
+ */
+export async function changePassword(current: string, password: string, confirm: string): Promise<Result> {
+  if (!current) return fail("Enter your current password");
   const v = passwordSchema.safeParse(password);
   if (!v.success) return fail(v.error.issues[0].message);
   if (password !== confirm) return fail("Passwords don't match");
-  const { supabase } = await requireUser();
-  const { error } = await supabase.auth.updateUser({ password });
-  return error ? fail(error.code === "same_password" ? "New password must differ from the old one." : error.message) : { ok: true, message: "Password updated" };
+  const { supabase, userId, email } = await requireUser();
+  if (!(await verifyPassword(email ?? "", current, userId))) return fail("Current password is wrong");
+  const { error } = await supabase.auth.updateUser({ password, current_password: current });
+  if (!error) return { ok: true, message: "Password updated" };
+  if (error.code === "same_password") return fail("New password must differ from the old one.");
+  if (error.code === "current_password_mismatch" || error.code === "current_password_required") return fail("Current password is wrong");
+  return fail(error.message);
 }
 
 export async function signOutEverywhere() {
