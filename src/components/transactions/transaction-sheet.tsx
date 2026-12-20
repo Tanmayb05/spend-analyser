@@ -22,12 +22,14 @@ export function TransactionSheet() {
   const open = txnSheet.open;
   const editId = txnSheet.open ? txnSheet.id : undefined;
   const preset = txnSheet.open ? txnSheet.preset : undefined;
+  const text = txnSheet.open ? txnSheet.text : undefined;
   const close = () => {
     setReceipt(null);
     closeTxnSheet();
   };
 
-  const override = switched?.sheet === txnSheet ? switched.method : null;
+  // A quick-add link with text always lands on Describe it, whatever the saved default is.
+  const override = switched?.sheet === txnSheet ? switched.method : text ? "ai" : null;
   const mine = handoff?.sheet === txnSheet ? handoff.presets : null;
   // Describe it reads the text on the device, so it works without AI too (AI only fills gaps and reads receipts)
   const mode = resolveEntryMode({ editId, preset, defaultMethod: parseEntryMethod(app.profile.default_entry_method), aiReady: true, override });
@@ -72,7 +74,7 @@ export function TransactionSheet() {
         />
       ) : null}
       {open && receiptMode ? <ReceiptFlow onDone={close} /> : null}
-      {open && !receiptMode && !formMode ? <DescribeEntry onReceipt={() => setReceipt(txnSheet)} onEdit={(presets) => setHandoff({ sheet: txnSheet, presets })} /> : null}
+      {open && !receiptMode && !formMode ? <DescribeEntry initialText={text} onReceipt={() => setReceipt(txnSheet)} onEdit={(presets) => setHandoff({ sheet: txnSheet, presets })} /> : null}
       {open && !receiptMode && formMode ? (
         <EntryForm
           onReceipt={() => setReceipt(txnSheet)}

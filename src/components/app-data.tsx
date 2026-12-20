@@ -3,7 +3,8 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { ReferenceData } from "@/lib/data/types";
 
-type TxnSheetState = { open: false } | { open: true; id?: string; preset?: Record<string, string> };
+/** `text` opens Describe it with that text typed in (quick-add links). */
+type TxnSheetState = { open: false } | { open: true; id?: string; preset?: Record<string, string>; text?: string };
 
 type Ctx = ReferenceData & {
   maps: {
@@ -15,7 +16,7 @@ type Ctx = ReferenceData & {
   };
   currency: string;
   txnSheet: TxnSheetState;
-  openTxnSheet: (opts?: { id?: string; preset?: Record<string, string> }) => void;
+  openTxnSheet: (opts?: { id?: string; preset?: Record<string, string>; text?: string }) => void;
   closeTxnSheet: () => void;
 };
 

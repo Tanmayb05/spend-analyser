@@ -111,9 +111,13 @@ Open items:
 - Hosted: enable OAuth server + dynamic registration in dashboard, Site URL check, migrate signing keys to asymmetric if HS256, `supabase db push`.
 - Claude Settings → Connectors → add `https://spend-analyser-tau.vercel.app/mcp`, sign in, test tools in chat.
 
-**Status 2026-12-20:** `db push` applied both MCP migrations to hosted (prod app checked, still loads). Hosted OAuth server on, path `/oauth/consent`, dynamic registration on. Signing keys were already ES256. Site URL changed from `https://spend-analyser-tanmay-s-org.vercel.app/` (behind Vercel login) to `https://spend-analyser-tau.vercel.app`.
+**Status 2026-12-20:** `db push` applied both MCP migrations to hosted (prod app checked, still loads). Hosted OAuth server on, path `/oauth/consent`, dynamic registration on. Signing keys were already ES256. Site URL changed from `https://spend-analyser-tanmay-s-org.vercel.app/` (behind Vercel login) to `https://spend-analyser-tau.vercel.app`. Code pushed to main (`9149ccf`), prod `/mcp` answers 401 with the resource-metadata challenge. Custom connector added in claude.ai (OAuth, automatic registration/DCR; CIMD not supported by Supabase), consent approved, tools tested in chat, test entry deleted. Phase 4 done.
 
 ### Phase 5: widget (in Claude app)
+
+**Status 2026-12-20: blocked by Claude.** Asked on iPhone, Claude refused to build a widget on the Spend Analyser connector: widgets can't use connectors that handle personal money (banks, cards, budgeting or accounting), custom connectors included. The connector still works in Claude chat (including voice/dictation adds). Home Screen quick add moves to the fallback below (iOS Shortcuts plus a pre-filled add page).
+
+**Fallback built locally 2026-12-20:** any app page opens the add sheet from `?new=1`. Form fill: `amount`, `category` (name or id, active and matching kind), `note`, `date`, `type=income`. Voice: `describe=<text>` opens Describe it with the text typed in. The link only fills the sheet, never saves. Code: `src/lib/quick-add.ts`, `src/components/transactions/quick-add-link.tsx`, tests in `tests/unit/quick-add.test.ts`.
 - Small: month spend + 1 preset button.
 - Medium/large: 3–6 presets, income vs expense, top categories, add income.
 - Amounts on iOS: presets + ± steppers in widget state (no text input).

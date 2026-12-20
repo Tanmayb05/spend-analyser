@@ -66,12 +66,12 @@ type Field = "category_id" | "subcategory_id" | "date" | "payment_method_id" | "
  * words it used. Every field is a chip you can change; dashed ones were filled from history or a default.
  * "Ask AI" is there for what the reader can't place. Enter adds; Shift+Enter starts another line.
  */
-export function DescribeEntry({ onEdit, onReceipt }: { onEdit: (presets: TxnPreset[]) => void; onReceipt: () => void }) {
+export function DescribeEntry({ onEdit, onReceipt, initialText }: { onEdit: (presets: TxnPreset[]) => void; onReceipt: () => void; initialText?: string }) {
   const app = useAppData();
   const router = useRouter();
   const { openHelp } = useShortcuts();
   const room = useBudgetRoom();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const [overrides, setOverrides] = useState<Record<number, Partial<Entry>>>({});
   const [ai, setAi] = useState<{ text: string; entries: Entry[] } | null>(null);
   const [added, setAdded] = useState<string[]>([]);
