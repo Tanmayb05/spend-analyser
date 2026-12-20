@@ -65,6 +65,16 @@ export async function signOutEverywhere() {
   redirect("/login");
 }
 
+/** Removes an OAuth app's access (for example the Claude connector). Its tokens stop working. */
+export async function revokeConnectedApp(form: FormData) {
+  const clientId = uuid.safeParse(form.get("client_id"));
+  if (!clientId.success) return;
+  const { supabase } = await requireUser();
+  const { error } = await supabase.auth.oauth.revokeGrant({ clientId: clientId.data });
+  if (error) console.error("revokeGrant", error.code);
+  revalidatePath("/settings/security");
+}
+
 /** Permanently deletes the account. Needs the typed word AND the current password. */
 export async function deleteAccount(confirm: string, password: string): Promise<Result> {
   if (confirm !== "DELETE") return fail("Type DELETE to confirm.");

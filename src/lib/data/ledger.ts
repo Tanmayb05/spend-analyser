@@ -1,11 +1,24 @@
 import "server-only";
 import { requireUser } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 import type { LedgerRow } from "./types";
 
 /** Smoothed view only: spread plans and EMIs become monthly installments (the only accounting mode the app exposes). */
 /** `cash` puts spread purchases on their purchase date (EMI stays per installment), which is how a card bills them. */
 export async function getLedger(from: string, to: string, includeExcludedTrips = false, mode: "normalized" | "cash" = "normalized"): Promise<LedgerRow[]> {
   const { supabase } = await requireUser();
+  return fetchLedger(supabase, from, to, includeExcludedTrips, mode);
+}
+
+/** Same as getLedger, with a caller-supplied client (the MCP route uses a bearer-token client, not cookies). */
+export async function fetchLedger(
+  supabase: SupabaseClient<Database>,
+  from: string,
+  to: string,
+  includeExcludedTrips = false,
+  mode: "normalized" | "cash" = "normalized",
+): Promise<LedgerRow[]> {
   const all: LedgerRow[] = [];
   // PostgREST caps responses (default 1000 rows); page through.
   for (let offset = 0; ; offset += 1000) {

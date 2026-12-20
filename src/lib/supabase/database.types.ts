@@ -208,6 +208,19 @@ isOneToOne: false
       referencedColumns: ["id","user_id"]
     }
                   ]
+                },"mcp_calls": {
+                  Row: {
+                    "client_id": string | null,"created_at": string,"id": number,"tool": string,"user_id": string
+                  }
+                  Insert: {
+                    "client_id"?: string | null,"created_at"?: string,"id"?: never,"tool": string,"user_id"?: string
+                  }
+                  Update: {
+                    "client_id"?: string | null,"created_at"?: string,"id"?: never,"tool"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"merchant_aliases": {
                   Row: {
                     "alias": string,"alias_key": string | null,"created_at": string,"id": string,"merchant_id": string,"user_id": string
@@ -628,6 +641,12 @@ isOneToOne: false
               "amount": number,"category_id": string,"description": string,"entry_date": string,"income": number,"installment_count": number,"installment_seq": number,"is_core": boolean,"is_lump": boolean,"is_scheduled": boolean,"merchant_id": string,"merchant_name": string,"month": string,"orig_amount": number,"orig_currency": string,"paid_by_id": string,"payment_method_id": string,"plan_kind": Database["public"]['Enums']["plan_kind"],"receipt_id": string,"spend": number,"subcategory_id": string,"trip_id": string,"txn_id": string,"type": Database["public"]['Enums']["txn_type"]
             }[]
                            },
+"mcp_add_transaction":
+{ Args: { "p_amount": number,"p_category_id": string,"p_date"?: string,"p_note"?: string,"p_type": string }; Returns: Json
+                           },
+"mcp_log_call":
+{ Args: { "p_tool": string }; Returns: undefined
+                           },
 "merge_category":
 { Args: { "p_from": string,"p_to": string }; Returns: undefined
                            },
@@ -657,7 +676,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ai_feature": "analysis"|"parse_text"|"parse_receipt"|"transcribe"|"categorize"|"merchants"|"items"|"anomalies"|"chat","category_kind": "expense"|"income","grocery_source": "manual"|"suggested"|"ai","ledger_mode": "normalized"|"cash","plan_kind": "spread"|"emi","receipt_status": "pending"|"parsed"|"failed"|"inbox","trip_mode": "excluded"|"lump_sum"|"itemized","txn_source": "manual"|"text"|"receipt"|"voice"|"import","txn_type": "expense"|"income"|"refund","wish_status": "wanted"|"bought"|"skipped"
+            "ai_feature": "analysis"|"parse_text"|"parse_receipt"|"transcribe"|"categorize"|"merchants"|"items"|"anomalies"|"chat","category_kind": "expense"|"income","grocery_source": "manual"|"suggested"|"ai","ledger_mode": "normalized"|"cash","plan_kind": "spread"|"emi","receipt_status": "pending"|"parsed"|"failed"|"inbox","trip_mode": "excluded"|"lump_sum"|"itemized","txn_source": "manual"|"text"|"receipt"|"voice"|"import"|"widget","txn_type": "expense"|"income"|"refund","wish_status": "wanted"|"bought"|"skipped"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -777,7 +796,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "ai_feature": ["analysis", "parse_text", "parse_receipt", "transcribe", "categorize", "merchants", "items", "anomalies", "chat"],"category_kind": ["expense", "income"],"grocery_source": ["manual", "suggested", "ai"],"ledger_mode": ["normalized", "cash"],"plan_kind": ["spread", "emi"],"receipt_status": ["pending", "parsed", "failed", "inbox"],"trip_mode": ["excluded", "lump_sum", "itemized"],"txn_source": ["manual", "text", "receipt", "voice", "import"],"txn_type": ["expense", "income", "refund"],"wish_status": ["wanted", "bought", "skipped"]
+            "ai_feature": ["analysis", "parse_text", "parse_receipt", "transcribe", "categorize", "merchants", "items", "anomalies", "chat"],"category_kind": ["expense", "income"],"grocery_source": ["manual", "suggested", "ai"],"ledger_mode": ["normalized", "cash"],"plan_kind": ["spread", "emi"],"receipt_status": ["pending", "parsed", "failed", "inbox"],"trip_mode": ["excluded", "lump_sum", "itemized"],"txn_source": ["manual", "text", "receipt", "voice", "import", "widget"],"txn_type": ["expense", "income", "refund"],"wish_status": ["wanted", "bought", "skipped"]
           }
         }
 } as const

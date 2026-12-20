@@ -241,7 +241,7 @@ export const HELP = {
 
   // ---- Settings ----------------------------------------------------------------------------
   profile: <p>Your display name and sign-in email. A new email takes effect after you confirm the link we send.</p>,
-  security: <p>Change your password, sign out on every device, or find where to delete your account.</p>,
+  security: <p>Change your password, sign out on every device, remove apps you connected, or find where to delete your account.</p>,
   shortcuts: (
     <>
       <p>
